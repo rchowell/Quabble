@@ -1,8 +1,9 @@
+import Feather from '@expo/vector-icons/Feather';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { fonts, makeStyles, spacing, type } from '@/theme';
+import { fonts, makeStyles, spacing, type, useColors } from '@/theme';
 
 interface HeaderAction {
   /** Visible text, or the accessibility label when `icon` is set. */
@@ -13,7 +14,8 @@ interface HeaderAction {
 }
 
 interface Props {
-  title: string;
+  /** A string renders as the heading text; pass a node to draw it as-is, or null to leave it empty. */
+  title: ReactNode;
   /** Defaults to a Back action that pops the stack. */
   left?: HeaderAction | null;
   right?: HeaderAction | null;
@@ -30,9 +32,13 @@ export function ScreenHeader({ title, left = { label: '‹ Back', onPress: goBac
   return (
     <View style={styles.header}>
       <HeaderButton action={left} align="left" />
-      <Text accessibilityRole="header" style={styles.title} numberOfLines={1}>
-        {title}
-      </Text>
+      {typeof title === 'string' ? (
+        <Text accessibilityRole="header" style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
+      ) : (
+        <View style={styles.titleNode}>{title}</View>
+      )}
       <HeaderButton action={right} align="right" />
     </View>
   );
@@ -54,16 +60,10 @@ function HeaderButton({ action, align }: { action?: HeaderAction | null; align: 
   );
 }
 
-/** Three stacked bars, drawn in the accent colour. */
+/** Feather's menu glyph in the muted text colour: present but quiet. */
 function MenuIcon() {
-  const styles = useStyles();
-  return (
-    <View style={styles.menuIcon}>
-      <View style={styles.bar} />
-      <View style={styles.bar} />
-      <View style={styles.bar} />
-    </View>
-  );
+  const colors = useColors();
+  return <Feather name="menu" size={22} color={colors.textMuted} />;
 }
 
 const useStyles = makeStyles((c) => ({
@@ -75,7 +75,6 @@ const useStyles = makeStyles((c) => ({
   },
   side: { width: 88, justifyContent: 'center' },
   title: { ...type.heading, color: c.text, flex: 1, textAlign: 'center' },
+  titleNode: { flex: 1, alignItems: 'center' },
   action: { ...type.body, color: c.accent, fontFamily: fonts.bold },
-  menuIcon: { width: 24, height: 18, justifyContent: 'space-between' },
-  bar: { height: 3, borderRadius: 2, backgroundColor: c.accent },
 }));

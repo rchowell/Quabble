@@ -20,7 +20,7 @@ export default function AboutScreen() {
   return (
     <Screen>
       <ScreenHeader title="About" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
           <Tile letter="Q" size={72} />
           <Text style={styles.name}>Quabble</Text>
@@ -43,7 +43,6 @@ export default function AboutScreen() {
 
         <SettingsSection title="Credits">
           <Text style={styles.body}>Typeface: Nunito by Vernon Adams, via Google Fonts (OFL).</Text>
-          <Text style={styles.body}>Built with Expo and React Native.</Text>
         </SettingsSection>
       </ScrollView>
     </Screen>

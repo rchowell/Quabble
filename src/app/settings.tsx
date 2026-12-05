@@ -5,7 +5,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SettingsSection } from '@/components/SettingsSection';
 import { ToggleRow } from '@/components/ToggleRow';
-import { useSettings, type ThemePreference } from '@/state/SettingsContext';
+import { useSettings, type AccentPreference, type ThemePreference } from '@/state/SettingsContext';
 import { makeStyles, spacing } from '@/theme';
 
 const THEMES = [
@@ -14,6 +14,11 @@ const THEMES = [
   { value: 'dark', label: 'Dark' },
 ] as const satisfies readonly { value: ThemePreference; label: string }[];
 
+const ACCENTS = [
+  { value: 'terracotta', label: 'Terracotta' },
+  { value: 'ink', label: 'Ink' },
+] as const satisfies readonly { value: AccentPreference; label: string }[];
+
 export default function SettingsScreen() {
   const styles = useStyles();
   const s = useSettings();
@@ -21,9 +26,13 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <ScreenHeader title="Settings" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <SettingsSection title="Appearance" hint="System follows your device's light or dark mode.">
           <SegmentedControl accessibilityLabel="Theme" segments={THEMES} value={s.theme} onChange={s.setTheme} />
+        </SettingsSection>
+
+        <SettingsSection title="Accent" hint="Colours the Play button and the tile you've picked up.">
+          <SegmentedControl accessibilityLabel="Accent" segments={ACCENTS} value={s.accent} onChange={s.setAccent} />
         </SettingsSection>
 
         {Platform.OS !== 'web' ? (
@@ -43,6 +52,12 @@ export default function SettingsScreen() {
             hint="After solving, see what each word in your grid means."
             value={s.showDefinitions}
             onChange={s.setShowDefinitions}
+          />
+          <ToggleRow
+            label="Swap tiles"
+            hint="Placing a tile on another swaps them. Off: it goes to the nearest empty cell."
+            value={s.swapTiles}
+            onChange={s.setSwapTiles}
           />
         </SettingsSection>
       </ScrollView>

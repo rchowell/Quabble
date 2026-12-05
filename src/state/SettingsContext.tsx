@@ -4,28 +4,37 @@ import { Appearance, Platform } from 'react-native';
 import { loadJSON, saveJSON } from '@/state/storage';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
+export type AccentPreference = 'terracotta' | 'ink';
 
 export interface Settings {
   theme: ThemePreference;
+  accent: AccentPreference;
   haptics: boolean;
   showDefinitions: boolean;
+  /** Placing a tile on another swaps them; off, it goes to the nearest open cell. */
+  swapTiles: boolean;
 }
 
 interface SettingsValue extends Settings {
   setTheme: (t: ThemePreference) => void;
+  setAccent: (a: AccentPreference) => void;
   setHaptics: (on: boolean) => void;
   setShowDefinitions: (on: boolean) => void;
+  setSwapTiles: (on: boolean) => void;
 }
 
 const STORAGE_KEY = 'quabble.settings.v1';
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'system',
+  theme: 'light',
+  accent: 'terracotta',
   haptics: true,
   showDefinitions: true,
+  swapTiles: false,
 };
 
 const THEMES: readonly ThemePreference[] = ['system', 'light', 'dark'];
+const ACCENTS: readonly AccentPreference[] = ['terracotta', 'ink'];
 
 /**
  * Accept only well-formed stored values; anything missing or invalid falls back to the default.
@@ -35,9 +44,13 @@ export function sanitizeSettings(raw: unknown): Settings {
   const o = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   return {
     theme: THEMES.includes(o.theme as ThemePreference) ? (o.theme as ThemePreference) : DEFAULT_SETTINGS.theme,
+    accent: ACCENTS.includes(o.accent as AccentPreference)
+      ? (o.accent as AccentPreference)
+      : DEFAULT_SETTINGS.accent,
     haptics: typeof o.haptics === 'boolean' ? o.haptics : DEFAULT_SETTINGS.haptics,
     showDefinitions:
       typeof o.showDefinitions === 'boolean' ? o.showDefinitions : DEFAULT_SETTINGS.showDefinitions,
+    swapTiles: typeof o.swapTiles === 'boolean' ? o.swapTiles : DEFAULT_SETTINGS.swapTiles,
   };
 }
 
@@ -71,8 +84,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         applyNativeScheme(theme);
         setSettings((s) => ({ ...s, theme }));
       },
+      setAccent: (accent) => setSettings((s) => ({ ...s, accent })),
       setHaptics: (haptics) => setSettings((s) => ({ ...s, haptics })),
       setShowDefinitions: (showDefinitions) => setSettings((s) => ({ ...s, showDefinitions })),
+      setSwapTiles: (swapTiles) => setSettings((s) => ({ ...s, swapTiles })),
     }),
     [settings],
   );

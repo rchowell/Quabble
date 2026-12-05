@@ -1,6 +1,6 @@
 import { StyleSheet, useColorScheme } from 'react-native';
 
-import { useSettings } from '@/state/SettingsContext';
+import { useSettings, type AccentPreference } from '@/state/SettingsContext';
 
 /**
  * Quabble palette: "Parlor Linen".
@@ -87,6 +87,37 @@ export const darkColors: ThemeColors = {
 
 export type Scheme = 'light' | 'dark';
 
+/**
+ * Accent choices (the Accent setting). Each swaps only `accent` and `onAccent`; the rest of the
+ * scheme's palette is shared. Terracotta is the default; Ink uses the text colour, so the tiles
+ * carry all the colour.
+ */
+export const accents: Record<AccentPreference, Record<Scheme, Pick<ThemeColors, 'accent' | 'onAccent'>>> = {
+  terracotta: {
+    light: { accent: lightColors.accent, onAccent: lightColors.onAccent },
+    dark: { accent: darkColors.accent, onAccent: darkColors.onAccent },
+  },
+  ink: {
+    light: { accent: palette.day.ink, onAccent: palette.day.bg },
+    dark: { accent: palette.night.ink, onAccent: palette.night.bg },
+  },
+};
+
+const ACCENT_NAMES = Object.keys(accents) as AccentPreference[];
+const SCHEMES: Scheme[] = ['light', 'dark'];
+
+/** The full colour set for a scheme and accent. */
+export function colorsFor(scheme: Scheme, accent: AccentPreference): ThemeColors {
+  return { ...(scheme === 'dark' ? darkColors : lightColors), ...accents[accent][scheme] };
+}
+
+type ThemeKey = `${Scheme}-${AccentPreference}`;
+
+/** Every scheme × accent colour set, built once. */
+const themes = Object.fromEntries(
+  SCHEMES.flatMap((scheme) => ACCENT_NAMES.map((a) => [`${scheme}-${a}`, colorsFor(scheme, a)])),
+) as Record<ThemeKey, ThemeColors>;
+
 /** The active colour scheme: the Theme setting, or the system scheme when set to System. */
 export function useScheme(): Scheme {
   const system = useColorScheme();
@@ -95,24 +126,29 @@ export function useScheme(): Scheme {
   return system === 'dark' ? 'dark' : 'light';
 }
 
-/** Colours for the active theme. Re-renders when the setting or system scheme changes. */
+function useThemeKey(): ThemeKey {
+  const scheme = useScheme();
+  const { accent } = useSettings();
+  return `${scheme}-${accent}`;
+}
+
+/** Colours for the active theme and accent. Re-renders when either setting or the system scheme changes. */
 export function useColors(): ThemeColors {
-  return useScheme() === 'dark' ? darkColors : lightColors;
+  return themes[useThemeKey()];
 }
 
 type NamedStyles = Parameters<typeof StyleSheet.create>[0];
 
 /**
- * Build a stylesheet hook from a colour-dependent factory. Both variants are created once
- * at module load, so switching themes never re-creates styles.
+ * Build a stylesheet hook from a colour-dependent factory. Every scheme × accent variant is
+ * created once at module load, so switching themes never re-creates styles.
  */
 export function makeStyles<S extends NamedStyles>(factory: (c: ThemeColors) => S & NamedStyles) {
-  const sheets = {
-    light: StyleSheet.create(factory(lightColors)),
-    dark: StyleSheet.create(factory(darkColors)),
-  };
+  const sheets = Object.fromEntries(
+    (Object.keys(themes) as ThemeKey[]).map((k) => [k, StyleSheet.create(factory(themes[k]))]),
+  ) as Record<ThemeKey, ReturnType<typeof StyleSheet.create<S & NamedStyles>>>;
   return function useStyles() {
-    return sheets[useScheme()];
+    return sheets[useThemeKey()];
   };
 }
 

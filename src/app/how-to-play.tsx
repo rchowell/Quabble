@@ -17,6 +17,14 @@ const RULES = [
   'Use every letter to solve the puzzle. No timer, no score.',
 ];
 
+// How the board works in this app (UI, not rules).
+const CONTROLS = [
+  'Tap a tile in the tray, then tap an empty square to place it. Or drag it there.',
+  'Tap or drag a placed tile to move it. Dropping it on another tile swaps them.',
+  'To send a tile back, select it and tap the tray, or drag it off the board.',
+  'Tiles that are part of a word are solid. Tiles that are not part of any word fade out.',
+];
+
 interface Example {
   ok: boolean;
   title: string;
@@ -39,14 +47,13 @@ const EXAMPLES: Example[] = [
     title: 'Not solved',
     text: 'AN is a word, but N is only in a two-letter word.',
     rows: ['CAT', '.N.'],
-    marks: { '1,1': 'invalid' },
   },
   {
     ok: false,
     title: 'Not solved',
     text: 'NT and TT are not words.',
     rows: ['CAT', '.NT'],
-    marks: { '1,1': 'invalid', '1,2': 'invalid', '0,2': 'invalid' },
+    marks: { '1,2': 'invalid' },
   },
   {
     ok: false,
@@ -62,13 +69,23 @@ export default function HowToPlay() {
   return (
     <Screen>
       <ScreenHeader title="How to Play" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text accessibilityRole="header" style={styles.heading}>
           Rules
         </Text>
         {RULES.map((r, i) => (
           <View key={i} style={styles.rule}>
             <Text style={styles.bullet}>{i + 1}</Text>
+            <Text style={styles.body}>{r}</Text>
+          </View>
+        ))}
+
+        <Text accessibilityRole="header" style={[styles.heading, { marginTop: spacing.lg }]}>
+          Placing Tiles
+        </Text>
+        {CONTROLS.map((r, i) => (
+          <View key={i} style={styles.rule}>
+            <Text style={styles.bullet}>•</Text>
             <Text style={styles.body}>{r}</Text>
           </View>
         ))}

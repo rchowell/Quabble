@@ -1,44 +1,122 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { BackHandler, Text, View } from 'react-native';
+import { router, useFocusEffect, type ErrorBoundaryProps } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  BackHandler,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
-import { BoardPlaceholder } from '@/components/BoardPlaceholder';
+import { Board, cellSizeFor, tileSizeFor } from '@/components/Board';
 import { DiceTray } from '@/components/DiceTray';
+import { DragLayer } from '@/components/DragLayer';
 import { MenuButton } from '@/components/MenuButton';
 import { Overlay } from '@/components/Overlay';
 import { Screen } from '@/components/Screen';
 import { goBackOrHome, ScreenHeader } from '@/components/ScreenHeader';
-import { rollDice, type RolledDie } from '@/game/dice';
+import { DictionaryProvider, type Definition } from '@/game/dictionary';
+import { BOARD_SIZE } from '@/game/grid';
+import { useGame } from '@/game/useGame';
 import { useHaptics } from '@/hooks/useHaptics';
 import { useSettings } from '@/state/SettingsContext';
 import { makeStyles, radius, spacing, type, useColors } from '@/theme';
 
-/**
- * Play screen. The board is a placeholder until gameplay is built (see RULES.md);
- * the roll, menu and solved flows are real.
- */
+const MAX_BOARD = 380;
+
+/** Play screen: opens the word list, then runs the round. */
 export default function PlayScreen() {
+  return (
+    <DictionaryProvider fallback={<Loading />}>
+      <PlayGame />
+    </DictionaryProvider>
+  );
+}
+
+/**
+ * Shown by Expo Router if the Play screen throws, most likely because words.db couldn't be
+ * opened (for example on a web host without cross-origin isolation).
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const styles = useStyles();
+  if (__DEV__) console.warn('Play screen error', error);
+  return (
+    <View style={styles.root}>
+      <Screen>
+        <ScreenHeader title="Quabble" />
+        <View style={styles.loading}>
+          <Text style={styles.errorTitle}>Couldn’t open the word list</Text>
+          <Text style={[styles.wordsBody, styles.center]}>
+            The game needs its dictionary to check words. Try again, or restart the app.
+          </Text>
+          <MenuButton label="Try Again" variant="primary" onPress={() => void retry()} />
+          <MenuButton label="Main Menu" variant="ghost" onPress={goBackOrHome} />
+        </View>
+      </Screen>
+    </View>
+  );
+}
+
+function Loading() {
+  const styles = useStyles();
+  const colors = useColors();
+  return (
+    <View style={styles.root}>
+      <Screen>
+        <ScreenHeader title="Quabble" />
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.accent} />
+          <Text style={styles.wordsBody}>Opening the word list…</Text>
+        </View>
+      </Screen>
+    </View>
+  );
+}
+
+function PlayGame() {
   const styles = useStyles();
   const colors = useColors();
   const haptics = useHaptics();
-  const { showDefinitions } = useSettings();
+  const { showDefinitions, swapTiles } = useSettings();
+  const { width: windowWidth } = useWindowDimensions();
+  const boardWidth = Math.min(windowWidth - spacing.lg * 2, MAX_BOARD);
 
-  const [dice, setDice] = useState<RolledDie[]>(() => rollDice());
-  const [rollId, setRollId] = useState(0);
+  const game = useGame(BOARD_SIZE, { swapTiles });
+  const { solved, words, define, newRoll: resetRound, clearBoard: clearTiles } = game;
   const [menuOpen, setMenuOpen] = useState(false);
-  const [solved, setSolved] = useState(false);
+  const [definitions, setDefinitions] = useState<Definition[] | null>(null);
+
+  const placedIds = useMemo(
+    () => new Set(game.dice.filter((d) => game.placements[d.id]).map((d) => d.id)),
+    [game.dice, game.placements],
+  );
+
+  // Celebrate the solve and fetch the words' definitions for the Solved card.
+  useEffect(() => {
+    if (!solved) return;
+    haptics.success();
+    if (!showDefinitions) return;
+    let cancelled = false;
+    define(words)
+      .then((d) => !cancelled && setDefinitions(d))
+      .catch((e) => console.warn('Definition lookup failed', e));
+    return () => {
+      cancelled = true;
+    };
+  }, [solved, showDefinitions, words, define, haptics]);
 
   const newRoll = useCallback(() => {
-    setDice(rollDice());
-    setRollId((n) => n + 1);
+    resetRound();
+    setDefinitions(null);
     setMenuOpen(false);
-    setSolved(false);
     haptics.select();
-  }, [haptics]);
+  }, [resetRound, haptics]);
 
-  const markSolved = () => {
-    setSolved(true);
-    haptics.success();
+  const clearBoard = () => {
+    clearTiles();
+    haptics.select();
   };
 
   const quitToMenu = () => {
@@ -60,22 +138,54 @@ export default function PlayScreen() {
 
   return (
     <View style={styles.root}>
-      <Screen>
-        <ScreenHeader
-          title="Quabble"
-          left={{ label: 'Menu', icon: 'menu', onPress: () => setMenuOpen(true) }}
-          right={null}
-        />
+      <DragLayer
+        boardSize={BOARD_SIZE}
+        ghostSize={cellSizeFor(boardWidth)}
+        boardTileSize={tileSizeFor(boardWidth)}
+        onDrop={game.drop}
+        blocked={swapTiles ? null : game.blocked}
+        onDragStart={haptics.select}
+      >
+        <Screen>
+          {/* Title left empty: space reserved for future header content. */}
+          <ScreenHeader
+            title={null}
+            left={{ label: 'Menu', icon: 'menu', onPress: () => setMenuOpen(true) }}
+            right={null}
+          />
 
-        <View style={styles.playArea}>
-          <BoardPlaceholder />
-          <DiceTray dice={dice} rollId={rollId} onTilePress={haptics.tap} />
-        </View>
+          <View style={styles.playArea}>
+            <Board game={game} width={boardWidth} />
+            {game.checkFailed ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Couldn't check your words. Tap to try again."
+                onPress={game.retryCheck}
+                style={styles.banner}
+              >
+                <Text style={styles.bannerText}>Couldn’t check your words. Tap to try again.</Text>
+              </Pressable>
+            ) : null}
+            <DiceTray
+              dice={game.dice}
+              rollId={game.rollId}
+              placedIds={placedIds}
+              selectedId={game.selected}
+              onTilePress={(d) => game.pressTrayTile(d.id)}
+              onTrayPress={game.pressTray}
+            />
+          </View>
 
-        {__DEV__ ? (
-          <MenuButton label="Mark Solved (dev)" variant="ghost" onPress={markSolved} />
-        ) : null}
-      </Screen>
+          {/* Kept apart from the tray at the bottom of the screen so it isn't hit by accident. */}
+          <MenuButton
+            label="Reset"
+            variant="ghost"
+            onPress={clearBoard}
+            disabled={placedIds.size === 0}
+            style={styles.clear}
+          />
+        </Screen>
+      </DragLayer>
 
       <Overlay visible={menuOpen && !solved} title="Menu">
         <MenuButton label="Resume" variant="primary" onPress={() => setMenuOpen(false)} />
@@ -94,7 +204,14 @@ export default function PlayScreen() {
         {showDefinitions ? (
           <View style={styles.words}>
             <Text style={styles.wordsTitle}>YOUR WORDS</Text>
-            <Text style={styles.wordsBody}>Definitions will appear here.</Text>
+            <ScrollView style={styles.wordsList} contentContainerStyle={styles.wordsListContent}>
+              {(definitions ?? words.map((word) => ({ word, definition: '' }))).map((d) => (
+                <Text key={d.word} style={styles.wordsBody}>
+                  <Text style={styles.word}>{d.word}</Text>
+                  {d.definition ? ` — ${d.definition}` : ''}
+                </Text>
+              ))}
+            </ScrollView>
           </View>
         ) : null}
         <MenuButton label="Play Again" variant="primary" onPress={newRoll} />
@@ -107,6 +224,20 @@ export default function PlayScreen() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.bg },
   playArea: { flex: 1, justifyContent: 'center', gap: spacing.lg },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
+  center: { textAlign: 'center' },
+  clear: { alignSelf: 'center', minHeight: 44 },
+  errorTitle: { ...type.heading, color: c.text },
+  banner: {
+    alignSelf: 'center',
+    backgroundColor: c.surface,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: c.invalid,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  bannerText: { ...type.body, color: c.invalid },
   words: {
     backgroundColor: c.bg,
     borderRadius: radius.md,
@@ -115,5 +246,8 @@ const useStyles = makeStyles((c) => ({
     marginBottom: spacing.sm,
   },
   wordsTitle: { ...type.caption, color: c.textMuted },
+  wordsList: { maxHeight: 220 },
+  wordsListContent: { gap: spacing.sm },
   wordsBody: { ...type.body, color: c.textMuted },
+  word: { ...type.body, color: c.text },
 }));
