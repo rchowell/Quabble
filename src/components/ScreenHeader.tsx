@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { colors, spacing, type } from '@/theme';
+import { fonts, makeStyles, spacing, type } from '@/theme';
 
 interface HeaderAction {
   label: string;
@@ -23,6 +23,7 @@ export function goBackOrHome() {
 }
 
 export function ScreenHeader({ title, left = { label: '‹ Back', onPress: goBackOrHome }, right }: Props) {
+  const styles = useStyles();
   return (
     <View style={styles.header}>
       <HeaderButton action={left} align="left" />
@@ -35,6 +36,7 @@ export function ScreenHeader({ title, left = { label: '‹ Back', onPress: goBac
 }
 
 function HeaderButton({ action, align }: { action?: HeaderAction | null; align: 'left' | 'right' }) {
+  const styles = useStyles();
   if (!action) return <View style={styles.side} />;
   return (
     <Pressable
@@ -49,7 +51,7 @@ function HeaderButton({ action, align }: { action?: HeaderAction | null; align: 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -57,6 +59,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   side: { width: 88, justifyContent: 'center' },
-  title: { ...type.heading, color: colors.text, flex: 1, textAlign: 'center' },
-  action: { ...type.body, color: colors.accent, fontWeight: '700' },
-});
+  title: { ...type.heading, color: c.text, flex: 1, textAlign: 'center' },
+  action: { ...type.body, color: c.accent, fontFamily: fonts.bold },
+}));

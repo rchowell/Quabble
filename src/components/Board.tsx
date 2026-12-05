@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Platform, Pressable, View } from 'react-native';
 
 import { BOARD_SIZE } from '@/game/rules';
 import type { Board as BoardModel, Cell as CellValue } from '@/game/types';
-import { colors, markColor, radius, spacing } from '@/theme';
+import { makeStyles, markColor, radius, spacing, type, useColors } from '@/theme';
 
 interface Props {
   board: BoardModel;
@@ -13,6 +13,7 @@ interface Props {
 }
 
 export function Board({ board, winningLine, disabled, onPlay }: Props) {
+  const styles = useStyles();
   const rows = Array.from({ length: BOARD_SIZE }, (_, r) =>
     Array.from({ length: BOARD_SIZE }, (_, c) => r * BOARD_SIZE + c),
   );
@@ -47,6 +48,8 @@ interface CellProps {
 }
 
 function Cell({ index, value, highlighted, dimmed, disabled, onPress }: CellProps) {
+  const styles = useStyles();
+  const colors = useColors();
   const [pop] = useState(() => new Animated.Value(value ? 1 : 0));
 
   useEffect(() => {
@@ -75,7 +78,7 @@ function Cell({ index, value, highlighted, dimmed, disabled, onPress }: CellProp
       onPress={() => onPress(index)}
       style={({ pressed }) => [
         styles.cell,
-        highlighted && value && { backgroundColor: markColor(value) + '33', borderColor: markColor(value) },
+        highlighted && value && { backgroundColor: markColor(colors, value) + '33', borderColor: markColor(colors, value) },
         pressed && styles.cellPressed,
       ]}
     >
@@ -83,7 +86,7 @@ function Cell({ index, value, highlighted, dimmed, disabled, onPress }: CellProp
         <Animated.Text
           style={[
             styles.mark,
-            { color: markColor(value), opacity: dimmed ? 0.35 : 1, transform: [{ scale: pop }] },
+            { color: markColor(colors, value), opacity: dimmed ? 0.35 : 1, transform: [{ scale: pop }] },
           ]}
         >
           {value}
@@ -93,7 +96,7 @@ function Cell({ index, value, highlighted, dimmed, disabled, onPress }: CellProp
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   board: {
     width: '100%',
     maxWidth: 380,
@@ -103,13 +106,13 @@ const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: 'row', gap: spacing.sm },
   cell: {
     flex: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.md,
     borderWidth: 2,
     borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cellPressed: { backgroundColor: colors.surfaceRaised },
-  mark: { fontSize: 64, fontWeight: '900', includeFontPadding: false },
-});
+  cellPressed: { backgroundColor: c.surfaceRaised },
+  mark: { ...type.tile, fontSize: 64, includeFontPadding: false },
+}));

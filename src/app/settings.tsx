@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { MenuButton } from '@/components/MenuButton';
 import { Screen } from '@/components/Screen';
@@ -7,7 +7,7 @@ import { ScoreBar } from '@/components/ScoreBar';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import type { Difficulty, Player } from '@/game/types';
 import { useGameSettings, type FirstMove } from '@/state/GameSettingsContext';
-import { colors, spacing, type } from '@/theme';
+import { makeStyles, spacing, type } from '@/theme';
 
 const DIFFICULTIES = [
   { value: 'easy', label: 'Easy' },
@@ -33,6 +33,7 @@ const DIFFICULTY_HINT: Record<Difficulty, string> = {
 };
 
 export default function SettingsScreen() {
+  const styles = useStyles();
   const s = useGameSettings();
   const played = s.score.wins + s.score.losses + s.score.draws;
 
@@ -82,6 +83,7 @@ export default function SettingsScreen() {
 }
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text>
@@ -91,9 +93,9 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   content: { gap: spacing.xl, paddingBottom: spacing.xl },
   section: { gap: spacing.sm },
-  sectionTitle: { ...type.caption, color: colors.textMuted },
-  hint: { ...type.body, fontSize: 14, color: colors.textMuted },
-});
+  sectionTitle: { ...type.caption, color: c.textMuted },
+  hint: { ...type.body, fontSize: 14, color: c.textMuted },
+}));

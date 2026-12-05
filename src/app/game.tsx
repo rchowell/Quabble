@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Text, View } from 'react-native';
 
 import { Board } from '@/components/Board';
 import { MenuButton } from '@/components/MenuButton';
@@ -11,7 +11,7 @@ import { ScoreBar } from '@/components/ScoreBar';
 import { other, type Player } from '@/game/types';
 import { useGame } from '@/game/useGame';
 import { useGameSettings, type FirstMove, type Result } from '@/state/GameSettingsContext';
-import { colors, markColor, spacing, type } from '@/theme';
+import { makeStyles, markColor, spacing, type, useColors } from '@/theme';
 
 /** Delay before the result card appears, so the winning line is visible first. */
 const RESULT_DELAY_MS = 700;
@@ -25,6 +25,8 @@ function starterFor(firstMove: FirstMove, human: Player, round: number): Player 
 }
 
 export default function GameScreen() {
+  const styles = useStyles();
+  const colors = useColors();
   const { difficulty, humanMark, firstMove, score, recordResult } = useGameSettings();
   const [round, setRound] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -100,11 +102,11 @@ export default function GameScreen() {
     if (outcome?.kind === 'draw') return { text: "It's a draw", color: colors.textMuted };
     if (outcome?.kind === 'win') {
       return outcome.winner === humanMark
-        ? { text: 'You win!', color: markColor(humanMark) }
-        : { text: 'CPU wins', color: markColor(cpuMark) };
+        ? { text: 'You win!', color: markColor(colors, humanMark) }
+        : { text: 'CPU wins', color: markColor(colors, cpuMark) };
     }
-    if (isCpuTurn) return { text: `CPU is thinking…`, color: markColor(cpuMark) };
-    return { text: `Your turn (${humanMark})`, color: markColor(humanMark) };
+    if (isCpuTurn) return { text: `CPU is thinking…`, color: markColor(colors, cpuMark) };
+    return { text: `Your turn (${humanMark})`, color: markColor(colors, humanMark) };
   })();
 
   const resultTitle =
@@ -142,8 +144,8 @@ export default function GameScreen() {
             onPlay={play}
           />
           <Text style={styles.legend}>
-            You <Text style={{ color: markColor(humanMark) }}>{humanMark}</Text> · CPU{' '}
-            <Text style={{ color: markColor(cpuMark) }}>{cpuMark}</Text> · Game {round + 1}
+            You <Text style={{ color: markColor(colors, humanMark) }}>{humanMark}</Text> · CPU{' '}
+            <Text style={{ color: markColor(colors, cpuMark) }}>{cpuMark}</Text> · Game {round + 1}
           </Text>
         </View>
       </Screen>
@@ -169,9 +171,9 @@ export default function GameScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.bg },
   playArea: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.lg },
   status: { ...type.title, textAlign: 'center' },
-  legend: { ...type.caption, color: colors.textMuted },
-});
+  legend: { ...type.caption, color: c.textMuted },
+}));

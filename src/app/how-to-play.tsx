@@ -1,8 +1,8 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { colors, spacing, type } from '@/theme';
+import { fonts, makeStyles, spacing, type, useColors } from '@/theme';
 
 const RULES = [
   'You and the CPU take turns placing your mark on a 3×3 grid.',
@@ -18,6 +18,8 @@ const LEVELS = [
 ];
 
 export default function HowToPlay() {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <Screen>
       <ScreenHeader title="How to Play" />
@@ -32,7 +34,7 @@ export default function HowToPlay() {
         <Text style={[styles.heading, { marginTop: spacing.lg }]}>CPU levels</Text>
         {LEVELS.map((l) => (
           <Text key={l.name} style={styles.body}>
-            <Text style={{ color: colors.text, fontWeight: '800' }}>{l.name}: </Text>
+            <Text style={{ color: colors.text, fontFamily: fonts.extraBold }}>{l.name}: </Text>
             {l.text}
           </Text>
         ))}
@@ -41,10 +43,10 @@ export default function HowToPlay() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   content: { gap: spacing.md, paddingBottom: spacing.xl },
-  heading: { ...type.title, color: colors.text },
+  heading: { ...type.title, color: c.text },
   rule: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
-  bullet: { ...type.heading, color: colors.accent, width: 20 },
-  body: { ...type.body, color: colors.textMuted, flex: 1, lineHeight: 23 },
-});
+  bullet: { ...type.heading, color: c.accent, width: 20 },
+  body: { ...type.body, color: c.textMuted, flex: 1, lineHeight: 23 },
+}));

@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, spacing } from '@/theme';
+import { makeStyles, spacing } from '@/theme';
 
 /** Full-screen safe-area container with the app background and a centered content column. */
 export function Screen({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
   return (
     <SafeAreaView style={styles.safe}>
       <View style={[styles.content, style]}>{children}</View>
@@ -13,8 +14,8 @@ export function Screen({ children, style }: { children: ReactNode; style?: Style
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
+const useStyles = makeStyles((c) => ({
+  safe: { flex: 1, backgroundColor: c.bg },
   content: {
     flex: 1,
     width: '100%',
@@ -22,4 +23,4 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     padding: spacing.lg,
   },
-});
+}));

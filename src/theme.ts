@@ -1,3 +1,5 @@
+import { StyleSheet, useColorScheme } from 'react-native';
+
 /**
  * Quabble palette: "Parlor Linen".
  * Wordle-style hit / near / miss feedback plus a 2048-style warm ramp,
@@ -25,8 +27,38 @@ export const palette = {
 
 export type LetterValue = keyof typeof palette.value;
 
-/** App UI colours. The app runs in dark mode, so these use Linen's night surfaces. */
-export const colors = {
+export interface ThemeColors {
+  bg: string;
+  surface: string;
+  surfaceRaised: string;
+  border: string;
+  text: string;
+  textMuted: string;
+  accent: string;
+  /** Text and icons drawn on top of `accent`. */
+  onAccent: string;
+  x: string;
+  o: string;
+  scrim: string;
+}
+
+/** Linen day: pale linen ground, white raised surfaces, deeper ink tones for text contrast. */
+export const lightColors: ThemeColors = {
+  bg: palette.day.bg,
+  surface: '#ECE7DF',
+  surfaceRaised: '#FFFFFF',
+  border: '#D9D2C6',
+  text: palette.day.ink,
+  textMuted: '#676159',
+  accent: '#9E5236',
+  onAccent: '#FFFFFF',
+  x: '#9E4F37',
+  o: '#47744E',
+  scrim: '#3B383366',
+};
+
+/** Linen night: warm near-black ground, lifted terracotta and sage for marks. */
+export const darkColors: ThemeColors = {
   bg: palette.night.bg,
   surface: palette.night.board,
   surfaceRaised: palette.night.empty,
@@ -34,22 +66,63 @@ export const colors = {
   text: palette.night.ink,
   textMuted: '#A8A29A',
   accent: palette.value[4].bg,
-  // Lifted versions of terracotta and sage so marks stay readable on dark surfaces.
+  onAccent: palette.night.bg,
   x: '#C47457',
   o: '#72A37A',
   scrim: '#0B0A0999',
-} as const;
+};
+
+export type Scheme = 'light' | 'dark';
+
+/** The system colour scheme, defaulting to light when the platform reports none. */
+export function useScheme(): Scheme {
+  return useColorScheme() === 'dark' ? 'dark' : 'light';
+}
+
+/** Colours for the current system theme. Re-renders when the user switches light/dark. */
+export function useColors(): ThemeColors {
+  return useScheme() === 'dark' ? darkColors : lightColors;
+}
+
+type NamedStyles = Parameters<typeof StyleSheet.create>[0];
+
+/**
+ * Build a stylesheet hook from a colour-dependent factory. Both variants are created once
+ * at module load, so switching themes never re-creates styles.
+ */
+export function makeStyles<S extends NamedStyles>(factory: (c: ThemeColors) => S & NamedStyles) {
+  const sheets = {
+    light: StyleSheet.create(factory(lightColors)),
+    dark: StyleSheet.create(factory(darkColors)),
+  };
+  return function useStyles() {
+    return sheets[useScheme()];
+  };
+}
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 } as const;
 
 export const radius = { sm: 8, md: 14, lg: 22 } as const;
 
+/**
+ * Typography: "Soft serve", Nunito throughout. Each weight is loaded as its own family
+ * (see the root layout), so pick weights with `fontFamily`, never `fontWeight`.
+ */
+export const fonts = {
+  semiBold: 'Nunito_600SemiBold',
+  bold: 'Nunito_700Bold',
+  extraBold: 'Nunito_800ExtraBold',
+  black: 'Nunito_900Black',
+} as const;
+
 export const type = {
-  display: { fontSize: 56, fontWeight: '900' as const, letterSpacing: -1 },
-  title: { fontSize: 28, fontWeight: '800' as const },
-  heading: { fontSize: 18, fontWeight: '700' as const },
-  body: { fontSize: 16, fontWeight: '500' as const },
-  caption: { fontSize: 13, fontWeight: '600' as const, letterSpacing: 0.6 },
+  display: { fontFamily: fonts.black, fontSize: 56, letterSpacing: -1 },
+  title: { fontFamily: fonts.black, fontSize: 28 },
+  heading: { fontFamily: fonts.bold, fontSize: 18 },
+  body: { fontFamily: fonts.semiBold, fontSize: 16 },
+  caption: { fontFamily: fonts.extraBold, fontSize: 13, letterSpacing: 0.6 },
+  /** Letter tiles and board marks. */
+  tile: { fontFamily: fonts.black },
 };
 
-export const markColor = (mark: 'X' | 'O') => (mark === 'X' ? colors.x : colors.o);
+export const markColor = (c: ThemeColors, mark: 'X' | 'O') => (mark === 'X' ? c.x : c.o);

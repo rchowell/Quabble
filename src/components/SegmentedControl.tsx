@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { colors, radius, spacing, type } from '@/theme';
+import { fonts, makeStyles, radius, spacing, type } from '@/theme';
 
 export interface Segment<T extends string> {
   value: T;
@@ -20,6 +20,7 @@ export function SegmentedControl<T extends string>({
   onChange,
   accessibilityLabel,
 }: Props<T>) {
+  const styles = useStyles();
   return (
     <View style={styles.track} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
       {segments.map((s) => {
@@ -41,10 +42,10 @@ export function SegmentedControl<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   track: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.md,
     padding: spacing.xs,
     gap: spacing.xs,
@@ -56,7 +57,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  selected: { backgroundColor: colors.surfaceRaised },
-  label: { ...type.body, color: colors.textMuted },
-  selectedLabel: { color: colors.text, fontWeight: '700' },
-});
+  selected: { backgroundColor: c.surfaceRaised },
+  label: { ...type.body, color: c.textMuted },
+  selectedLabel: { color: c.text, fontFamily: fonts.bold },
+}));

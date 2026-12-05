@@ -1,15 +1,17 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { MenuButton } from '@/components/MenuButton';
 import { Screen } from '@/components/Screen';
 import { ScoreBar } from '@/components/ScoreBar';
 import { useGameSettings } from '@/state/GameSettingsContext';
-import { colors, spacing, type } from '@/theme';
+import { makeStyles, spacing, type, useColors } from '@/theme';
 
 const DIFFICULTY_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' } as const;
 
 export default function MainMenu() {
+  const styles = useStyles();
+  const colors = useColors();
   const { score, difficulty, humanMark } = useGameSettings();
   const played = score.wins + score.losses + score.draws;
 
@@ -38,12 +40,12 @@ export default function MainMenu() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   container: { justifyContent: 'space-between' },
   hero: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: spacing.sm },
-  title: { ...type.display, color: colors.text },
-  tagline: { ...type.body, color: colors.textMuted },
-  meta: { ...type.caption, color: colors.textMuted, marginTop: spacing.md },
+  title: { ...type.display, color: c.text },
+  tagline: { ...type.body, color: c.textMuted },
+  meta: { ...type.caption, color: c.textMuted, marginTop: spacing.md },
   menu: { gap: spacing.md, marginBottom: spacing.xl },
   scorePlaceholder: { height: 62 },
-});
+}));

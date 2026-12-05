@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
-import { colors, radius, spacing, type } from '@/theme';
+import { makeStyles, radius, spacing, type, useColors } from '@/theme';
 
 interface Props {
   visible: boolean;
@@ -12,7 +12,9 @@ interface Props {
 }
 
 /** In-screen modal card over a dimmed scrim. Rendered inline so it works the same on every platform. */
-export function Overlay({ visible, title, titleColor = colors.text, subtitle, children }: Props) {
+export function Overlay({ visible, title, titleColor, subtitle, children }: Props) {
+  const styles = useStyles();
+  const colors = useColors();
   const [anim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -39,7 +41,7 @@ export function Overlay({ visible, title, titleColor = colors.text, subtitle, ch
           { transform: [{ scale: anim.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] },
         ]}
       >
-        <Text accessibilityRole="header" style={[styles.title, { color: titleColor }]}>
+        <Text accessibilityRole="header" style={[styles.title, { color: titleColor ?? colors.text }]}>
           {title}
         </Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
@@ -49,9 +51,9 @@ export function Overlay({ visible, title, titleColor = colors.text, subtitle, ch
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   scrim: {
-    backgroundColor: colors.scrim,
+    backgroundColor: c.scrim,
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.lg,
@@ -59,13 +61,13 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 360,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.lg,
     padding: spacing.lg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   title: { ...type.title, textAlign: 'center' },
-  subtitle: { ...type.body, color: colors.textMuted, textAlign: 'center', marginTop: spacing.sm },
+  subtitle: { ...type.body, color: c.textMuted, textAlign: 'center', marginTop: spacing.sm },
   actions: { marginTop: spacing.lg, gap: spacing.sm },
-});
+}));

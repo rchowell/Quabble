@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, Text, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, radius, spacing, type } from '@/theme';
+import { makeStyles, radius, spacing, type } from '@/theme';
 
 interface Props {
   label: string;
@@ -11,6 +11,7 @@ interface Props {
 }
 
 export function MenuButton({ label, onPress, variant = 'secondary', style, disabled }: Props) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -30,7 +31,7 @@ export function MenuButton({ label, onPress, variant = 'secondary', style, disab
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   base: {
     minHeight: 54,
     paddingHorizontal: spacing.lg,
@@ -38,15 +39,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primary: { backgroundColor: colors.accent },
+  primary: { backgroundColor: c.accent },
   secondary: {
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: c.surfaceRaised,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   ghost: { backgroundColor: 'transparent' },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
   disabled: { opacity: 0.4 },
-  label: { ...type.heading, color: colors.text },
-  primaryLabel: { color: colors.bg },
-});
+  label: { ...type.heading, color: c.text },
+  primaryLabel: { color: c.onAccent },
+}));
