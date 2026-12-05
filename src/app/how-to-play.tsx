@@ -1,20 +1,59 @@
 import { ScrollView, Text, View } from 'react-native';
 
+import { MiniGrid } from '@/components/MiniGrid';
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { fonts, makeStyles, spacing, type, useColors } from '@/theme';
+import type { TileState } from '@/components/Tile';
+import { fonts, makeStyles, radius, spacing, type, useColors } from '@/theme';
 
+// Mirrors RULES.md. Update both together.
 const RULES = [
-  'You and the CPU take turns placing your mark on a 3×3 grid.',
-  'Get three of your marks in a row (across, down, or diagonally) to win.',
-  'If all nine squares fill up with no row of three, the game is a draw.',
-  'Use Restart to start the current game over, or Pause for more options.',
+  'Roll the 12 dice. Each one shows a single letter.',
+  'Place every tile on the grid, each exactly once.',
+  'Words read across (left to right) and down (top to bottom).',
+  'Every line of two or more touching tiles must be a real word.',
+  'Every tile must be part of a word at least three letters long. Two-letter words are allowed but never count on their own.',
+  'All tiles must connect into a single group.',
+  'Use every letter to solve the puzzle. No timer, no score.',
 ];
 
-const LEVELS = [
-  { name: 'Easy', text: 'Plays mostly at random. A good warm-up.' },
-  { name: 'Medium', text: 'Always takes a win and blocks yours, but leaves openings.' },
-  { name: 'Hard', text: 'Searches every possible game. It never loses.' },
+interface Example {
+  ok: boolean;
+  title: string;
+  text: string;
+  rows: string[];
+  marks?: Record<string, TileState>;
+}
+
+const EXAMPLES: Example[] = [
+  { ok: true, title: 'Valid', text: 'CAT across and TOE down.', rows: ['CAT', '..O', '..E'] },
+  {
+    ok: true,
+    title: 'Valid',
+    text: 'A is in both CAT and ANT, so every tile is in a 3+ letter word.',
+    rows: ['CAT', '.N.', '.T.'],
+    marks: { '0,1': 'valid' },
+  },
+  {
+    ok: false,
+    title: 'Not solved',
+    text: 'AN is a word, but N is only in a two-letter word.',
+    rows: ['CAT', '.N.'],
+    marks: { '1,1': 'invalid' },
+  },
+  {
+    ok: false,
+    title: 'Not solved',
+    text: 'NT and TT are not words.',
+    rows: ['CAT', '.NT'],
+    marks: { '1,1': 'invalid', '1,2': 'invalid', '0,2': 'invalid' },
+  },
+  {
+    ok: false,
+    title: 'Not solved',
+    text: 'CAT and DOG are separate islands.',
+    rows: ['CAT.DOG'],
+  },
 ];
 
 export default function HowToPlay() {
@@ -24,20 +63,32 @@ export default function HowToPlay() {
     <Screen>
       <ScreenHeader title="How to Play" />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.heading}>Rules</Text>
+        <Text accessibilityRole="header" style={styles.heading}>
+          Rules
+        </Text>
         {RULES.map((r, i) => (
           <View key={i} style={styles.rule}>
             <Text style={styles.bullet}>{i + 1}</Text>
             <Text style={styles.body}>{r}</Text>
           </View>
         ))}
-        <Text style={[styles.heading, { marginTop: spacing.lg }]}>CPU levels</Text>
-        {LEVELS.map((l) => (
-          <Text key={l.name} style={styles.body}>
-            <Text style={{ color: colors.text, fontFamily: fonts.extraBold }}>{l.name}: </Text>
-            {l.text}
-          </Text>
-        ))}
+
+        <Text accessibilityRole="header" style={[styles.heading, { marginTop: spacing.lg }]}>
+          Examples
+        </Text>
+        {EXAMPLES.map((ex, i) => {
+          const tint = ex.ok ? colors.valid : colors.invalid;
+          return (
+            <View key={i} style={styles.example}>
+              <View style={styles.exampleHead}>
+                <Text style={[styles.badge, { color: tint }]}>{ex.ok ? '✓' : '✗'}</Text>
+                <Text style={[styles.exampleTitle, { color: tint }]}>{ex.title}</Text>
+              </View>
+              <MiniGrid rows={ex.rows} marks={ex.marks} />
+              <Text style={styles.body}>{ex.text}</Text>
+            </View>
+          );
+        })}
       </ScrollView>
     </Screen>
   );
@@ -49,4 +100,13 @@ const useStyles = makeStyles((c) => ({
   rule: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
   bullet: { ...type.heading, color: c.accent, width: 20 },
   body: { ...type.body, color: c.textMuted, flex: 1, lineHeight: 23 },
+  example: {
+    backgroundColor: c.surface,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  exampleHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  badge: { fontFamily: fonts.black, fontSize: 18 },
+  exampleTitle: { ...type.heading, fontFamily: fonts.extraBold },
 }));

@@ -1,5 +1,7 @@
 import { StyleSheet, useColorScheme } from 'react-native';
 
+import { useSettings } from '@/state/SettingsContext';
+
 /**
  * Quabble palette: "Parlor Linen".
  * Wordle-style hit / near / miss feedback plus a 2048-style warm ramp,
@@ -37,9 +39,14 @@ export interface ThemeColors {
   accent: string;
   /** Text and icons drawn on top of `accent`. */
   onAccent: string;
-  x: string;
-  o: string;
   scrim: string;
+  /** Letter tiles (dice faces). */
+  tile: string;
+  tileInk: string;
+  tileEdge: string;
+  /** Feedback for valid / invalid examples. */
+  valid: string;
+  invalid: string;
 }
 
 /** Linen day: pale linen ground, white raised surfaces, deeper ink tones for text contrast. */
@@ -52,12 +59,15 @@ export const lightColors: ThemeColors = {
   textMuted: '#676159',
   accent: '#9E5236',
   onAccent: '#FFFFFF',
-  x: '#9E4F37',
-  o: '#47744E',
   scrim: '#3B383366',
+  tile: palette.value[2].bg,
+  tileInk: palette.value[2].ink,
+  tileEdge: palette.value[3].bg,
+  valid: palette.state.hit.bg,
+  invalid: '#B0544A',
 };
 
-/** Linen night: warm near-black ground, lifted terracotta and sage for marks. */
+/** Linen night: warm near-black ground, lifted terracotta accent. */
 export const darkColors: ThemeColors = {
   bg: palette.night.bg,
   surface: palette.night.board,
@@ -67,19 +77,25 @@ export const darkColors: ThemeColors = {
   textMuted: '#A8A29A',
   accent: palette.value[4].bg,
   onAccent: palette.night.bg,
-  x: '#C47457',
-  o: '#72A37A',
   scrim: '#0B0A0999',
+  tile: palette.value[2].bg,
+  tileInk: palette.value[2].ink,
+  tileEdge: palette.value[3].bg,
+  valid: '#72A37A',
+  invalid: '#C47457',
 };
 
 export type Scheme = 'light' | 'dark';
 
-/** The system colour scheme, defaulting to light when the platform reports none. */
+/** The active colour scheme: the Theme setting, or the system scheme when set to System. */
 export function useScheme(): Scheme {
-  return useColorScheme() === 'dark' ? 'dark' : 'light';
+  const system = useColorScheme();
+  const { theme } = useSettings();
+  if (theme !== 'system') return theme;
+  return system === 'dark' ? 'dark' : 'light';
 }
 
-/** Colours for the current system theme. Re-renders when the user switches light/dark. */
+/** Colours for the active theme. Re-renders when the setting or system scheme changes. */
 export function useColors(): ThemeColors {
   return useScheme() === 'dark' ? darkColors : lightColors;
 }
@@ -121,8 +137,6 @@ export const type = {
   heading: { fontFamily: fonts.bold, fontSize: 18 },
   body: { fontFamily: fonts.semiBold, fontSize: 16 },
   caption: { fontFamily: fonts.extraBold, fontSize: 13, letterSpacing: 0.6 },
-  /** Letter tiles and board marks. */
+  /** Letter tiles. */
   tile: { fontFamily: fonts.black },
 };
-
-export const markColor = (c: ThemeColors, mark: 'X' | 'O') => (mark === 'X' ? c.x : c.o);

@@ -1,5 +1,7 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+**Game rules:** Quabble is a 12-dice crossword-style word game. Read `RULES.md` before writing or changing any game logic; it is the source of truth. The app shell (menus, settings, menu/solved flows) is built; gameplay plugs into `src/app/play.tsx` in place of `BoardPlaceholder`. Dice live in `src/game/dice.ts`. Implementing gameplay? Start with `docs/HANDOFF-gameplay.md`.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
