@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Quabble">
+  <rect width="1024" height="1024" fill="#000000"/>
+  <path d="M252 232H652V672H252Z M372 352V552H532V352Z" fill="#ffffff" fill-rule="evenodd"/>
+  <path d="M452 512H572L672 752H552Z" fill="#ffffff"/>
+  <path d="M706 732H782V772H706Z" fill="#ffffff"/>
+</svg>
