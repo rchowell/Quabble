@@ -6,7 +6,6 @@ import {
   BackHandler,
   Pressable,
   Text,
-  useWindowDimensions,
   View,
   type LayoutChangeEvent,
 } from 'react-native';
@@ -17,7 +16,7 @@ import { DiceTray } from '@/components/DiceTray';
 import { DragLayer } from '@/components/DragLayer';
 import { MenuButton } from '@/components/MenuButton';
 import { Overlay } from '@/components/Overlay';
-import { isRoomy, playLayout } from '@/components/playLayout';
+import { playLayout } from '@/components/playLayout';
 import { Screen } from '@/components/Screen';
 import { goBackOrHome, ScreenHeader } from '@/components/ScreenHeader';
 import { WordStrip } from '@/components/WordStrip';
@@ -25,6 +24,8 @@ import { DictionaryProvider } from '@/game/dictionary';
 import { BOARD_SIZE } from '@/game/grid';
 import { useGame } from '@/game/useGame';
 import { useHaptics } from '@/hooks/useHaptics';
+import { useRoomy } from '@/hooks/useRoomy';
+import { ROOMY_CARD_WIDTH } from '@/layout';
 import { useSettings } from '@/state/SettingsContext';
 import { makeStyles, radius, spacing, type, useColors } from '@/theme';
 
@@ -85,7 +86,7 @@ function PlayGame() {
   // The board is the largest that fits with the tray (and the word strip above it), in the space
   // between the header and the Reset button; they're centred together there. Tablets get more room
   // around the grid, and in landscape the tray moves beside it (see `playLayout`).
-  const roomy = isRoomy(useWindowDimensions());
+  const roomy = useRoomy();
   const [area, setArea] = useState({ width: 0, height: 0 });
   const onPlayAreaLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -248,7 +249,11 @@ function PlayGame() {
                       </Text>
                       {/* Stacked when the tray stands beside the board: its footprint is narrow. */}
                       <View
-                        style={[styles.resultActions, layout.side && styles.resultActionsColumn]}>
+                        style={[
+                          styles.resultActions,
+                          roomy && styles.resultActionsRoomy,
+                          layout.side && styles.resultActionsColumn,
+                        ]}>
                         <MenuButton
                           label="Play Again"
                           variant="primary"
@@ -308,10 +313,10 @@ const useStyles = makeStyles((c) => ({
    */
   screen: { paddingHorizontal: spacing.sm, paddingBottom: 0 },
   /**
-   * Tablets: the full width, not the usual centred column, with the usual 24pt side margin (the
-   * board's frame brings its own padding).
+   * Tablets: back to the usual 24pt side margin (`Screen` already spans the window; the board's
+   * frame brings its own padding).
    */
-  screenRoomy: { maxWidth: '100%', paddingHorizontal: spacing.lg },
+  screenRoomy: { paddingHorizontal: spacing.lg },
   /** Puts the header back at the usual 24pt from the screen edge. */
   header: { paddingHorizontal: spacing.lg - spacing.sm },
   playArea: { flex: 1, justifyContent: 'center', alignItems: 'center' },
@@ -342,6 +347,7 @@ const useStyles = makeStyles((c) => ({
     width: '100%',
     maxWidth: 360,
   },
+  resultActionsRoomy: { maxWidth: ROOMY_CARD_WIDTH },
   resultActionsColumn: { flexDirection: 'column' },
   resultPrimary: { flex: 1 },
   errorTitle: { ...type.heading, color: c.text },

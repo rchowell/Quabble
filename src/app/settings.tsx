@@ -1,7 +1,8 @@
-import { Platform, ScrollView } from 'react-native';
+import { Platform } from 'react-native';
 
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { ScreenScroll } from '@/components/ScreenScroll';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SettingsSection } from '@/components/SettingsSection';
 import { ToggleRow } from '@/components/ToggleRow';
@@ -26,7 +27,7 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <ScreenHeader title="Settings" />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScreenScroll contentContainerStyle={styles.content}>
         <SettingsSection title="Appearance" hint="System follows your device's light or dark mode.">
           <SegmentedControl
             accessibilityLabel="Theme"
@@ -72,7 +73,7 @@ export default function SettingsScreen() {
             onChange={s.setSwapTiles}
           />
         </SettingsSection>
-      </ScrollView>
+      </ScreenScroll>
     </Screen>
   );
 }

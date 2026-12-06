@@ -1,17 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { boardMetrics, isRoomy, playLayout, trayMetrics, TRAY_TILE } from '@/components/playLayout';
+import { boardMetrics, playLayout, trayMetrics, TRAY_TILE } from '@/components/playLayout';
 
 const SLOTS = 12;
-
-describe('isRoomy', () => {
-  it('is true for tablets in either orientation and false for phones', () => {
-    expect(isRoomy({ width: 1032, height: 1376 })).toBe(true);
-    expect(isRoomy({ width: 1376, height: 1032 })).toBe(true);
-    expect(isRoomy({ width: 744, height: 1133 })).toBe(true);
-    expect(isRoomy({ width: 402, height: 874 })).toBe(false);
-  });
-});
 
 describe('boardMetrics', () => {
   it('gives a phone board a thin margin', () => {
@@ -126,5 +117,29 @@ describe('playLayout', () => {
     expect(column(l) + l.lift).toBeLessThanOrEqual(area.height);
     expect(column(l) + l.lift).toBeGreaterThan(area.height - 2);
     expect(l.tray.height + l.lift).toBeLessThanOrEqual(area.height);
+  });
+
+  it('keeps the phone strip a small gap above the board', () => {
+    expect(playLayout({ width: 386, height: 700 }, false, SLOTS, withStrip).strip?.gap).toBe(4);
+  });
+
+  it.each([
+    ['portrait', { width: 984, height: 1196 }, 48],
+    ['landscape', { width: 1328, height: 852 }, 24],
+  ])(
+    'keeps the tablet lift with the strip, %s, so the tray stays clear of Reset',
+    (_, area, lift) => {
+      expect(playLayout(area, true, SLOTS, withStrip).lift).toBe(lift);
+      expect(playLayout(area, true, SLOTS).lift).toBe(lift);
+    }
+  );
+
+  it('tucks the tablet strip into the board margin, nearer the grid', () => {
+    const l = playLayout({ width: 984, height: 1196 }, true, SLOTS, withStrip);
+    const strip = l.strip!;
+    // Half the margin, less the usual small gap: the definition sits that far above the wells.
+    expect(strip.gap).toBe(4 - Math.round(l.board.padding / 2));
+    expect(strip.gap + l.board.padding).toBeGreaterThan(l.board.padding / 2);
+    expect(strip.gap + l.board.padding).toBeLessThan(l.board.padding);
   });
 });

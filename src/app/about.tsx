@@ -1,8 +1,9 @@
 import Constants from 'expo-constants';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { ScreenScroll } from '@/components/ScreenScroll';
 import { SettingsSection } from '@/components/SettingsSection';
 import { Tile } from '@/components/Tile';
 import { makeStyles, radius, spacing, type } from '@/theme';
@@ -20,7 +21,7 @@ export default function AboutScreen() {
   return (
     <Screen>
       <ScreenHeader title="About" />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScreenScroll contentContainerStyle={styles.content}>
         <View style={styles.hero}>
           <Tile letter="Q" size={72} />
           <Text style={styles.name}>Quabble</Text>
@@ -44,7 +45,7 @@ export default function AboutScreen() {
         <SettingsSection title="Credits">
           <Text style={styles.body}>Typeface: Nunito by Vernon Adams, via Google Fonts (OFL).</Text>
         </SettingsSection>
-      </ScrollView>
+      </ScreenScroll>
     </Screen>
   );
 }

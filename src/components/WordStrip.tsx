@@ -5,7 +5,10 @@ import { STRIP_DEFINITION_LINE, STRIP_LINE_GAP, STRIP_WORD_LINE } from '@/compon
 import { makeStyles, type } from '@/theme';
 
 interface Props {
-  /** Size of the strip and the space under it, from `playLayout`. */
+  /**
+   * Size of the strip and the space under it, from `playLayout`. The space is negative on tablets,
+   * where the strip tucks into the board's empty top margin.
+   */
   width: number;
   height: number;
   gap: number;

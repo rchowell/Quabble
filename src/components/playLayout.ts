@@ -1,11 +1,12 @@
 import { BOARD_SIZE } from '@/game/grid';
 import { TRAY_COLS } from '@/game/tray';
+import type { Size } from '@/layout';
 
 /**
  * Play-screen geometry: how big the board and tray are, and where the tray goes. Phones get a
- * board with a thin margin and the tray underneath. Roomy windows (tablets) get generous space
- * around the grid, a tray scaled to match, and the tray beside the board when that leaves a bigger
- * board (landscape).
+ * board with a thin margin and the tray underneath. Roomy windows (tablets; see `isRoomy` in
+ * `@/layout`) get generous space around the grid, a tray scaled to match, and the tray beside the
+ * board when that leaves a bigger board (landscape).
  */
 
 /** Corner radius of a tile of the given size (board wells and tray slots match it). */
@@ -44,14 +45,11 @@ export const STRIP_LINE_GAP = 2;
 export const STRIP_DEFINITION_LINE = 20;
 const STRIP_HEIGHT = STRIP_WORD_LINE + STRIP_LINE_GAP + STRIP_DEFINITION_LINE;
 const STRIP_GAP = 4;
-
-/** A window whose shorter side is at least this wide is roomy (the usual tablet cut-off). */
-const ROOMY_MIN_SIDE = 600;
-
-export interface Size {
-  width: number;
-  height: number;
-}
+/**
+ * Roomy: the strip tucks into this fraction of the board's top margin, so the definition sits nearer
+ * the grid. The margin is empty (the wells alone draw the grid), so nothing is covered.
+ */
+const ROOMY_STRIP_TUCK = 0.5;
 
 export interface BoardMetrics {
   /** Outer width and height (the board is square). */
@@ -82,19 +80,15 @@ export interface PlayLayout {
   gap: number;
   /**
    * Space kept under the board and tray, so they sit a little above the middle. On phones it's
-   * given up before the board shrinks; on tablets the word strip takes its place.
+   * given up before the board shrinks; tablets always keep it, so the tray stays clear of Reset.
    */
   lift: number;
   /**
    * The word strip above the board (as wide as the board's wells), and the space between it and
-   * the board; null when it isn't shown.
+   * the board: negative on tablets, where the strip tucks into the board's empty top margin. Null
+   * when it isn't shown.
    */
   strip: { width: number; height: number; gap: number } | null;
-}
-
-/** Tablet-sized window: the play screen gets the full-size layout. */
-export function isRoomy(window: Size): boolean {
-  return Math.min(window.width, window.height) >= ROOMY_MIN_SIDE;
 }
 
 /** Board geometry for a board of the given outer width. */
@@ -144,12 +138,12 @@ export function playLayout(
   { strip: withStrip = false }: { strip?: boolean } = {}
 ): PlayLayout {
   const { width: W, height: H } = area;
-  /** Height the strip adds to the board's column. */
-  const top = withStrip ? STRIP_HEIGHT + STRIP_GAP : 0;
-  const stripFor = (board: BoardMetrics) =>
-    withStrip ? { width: board.cell * BOARD_SIZE, height: STRIP_HEIGHT, gap: STRIP_GAP } : null;
+  const stripFor = (board: BoardMetrics, gap: number) =>
+    withStrip ? { width: board.cell * BOARD_SIZE, height: STRIP_HEIGHT, gap } : null;
 
   if (!roomy) {
+    /** Height the strip adds to the board's column. */
+    const top = withStrip ? STRIP_HEIGHT + STRIP_GAP : 0;
     // Default tray tiles, shrunk only if a row of them doesn't fit across. Phone boards are
     // usually as wide as the screen, with height to spare: the lift keeps what it can of it.
     const fitTile = Math.floor((W - (TRAY_COLS + 1) * PHONE_GAP) / TRAY_COLS);
@@ -158,12 +152,15 @@ export function playLayout(
     const width = Math.max(0, Math.floor(Math.min(W, room)));
     const lift = Math.max(0, Math.min(PHONE_LIFT, room - width));
     const board = boardMetrics(width, false);
-    return { board, tray, side: false, gap: PHONE_GAP, lift, strip: stripFor(board) };
+    return { board, tray, side: false, gap: PHONE_GAP, lift, strip: stripFor(board, STRIP_GAP) };
   }
 
-  // Tablet boards are bound by height: the strip takes the lift's place before the board shrinks.
-  const stackedLift = Math.max(0, STACKED_LIFT - top);
-  const sideLift = Math.max(0, SIDE_LIFT - top);
+  // Tablet boards are bound by height. The strip tucks into the board's top margin to take less of
+  // it, and the lift stays, so the tray keeps its distance from Reset; the board shrinks instead.
+  const stripGapFor = (board: BoardMetrics) =>
+    STRIP_GAP - Math.round(board.padding * ROOMY_STRIP_TUCK);
+  /** Height the strip adds to the board's column. */
+  const topFor = (board: BoardMetrics) => (withStrip ? STRIP_HEIGHT + stripGapFor(board) : 0);
 
   const trayTileFor = (board: BoardMetrics) =>
     Math.max(TRAY_TILE, Math.round(board.tile * TRAY_RATIO));
@@ -172,7 +169,9 @@ export function playLayout(
     const board = boardMetrics(width, true);
     const tray = trayMetrics(slots, trayTileFor(board), false);
     const fits =
-      width <= W && tray.width <= W && top + width + STACKED_GAP + tray.height + stackedLift <= H;
+      width <= W &&
+      tray.width <= W &&
+      topFor(board) + width + STACKED_GAP + tray.height + STACKED_LIFT <= H;
     return { board, tray, fits };
   };
   const beside = (width: number) => {
@@ -180,8 +179,8 @@ export function playLayout(
     const tray = trayMetrics(slots, trayTileFor(board), true);
     const fits =
       width + SIDE_GAP + tray.width <= W &&
-      top + width + sideLift <= H &&
-      tray.height + sideLift <= H;
+      topFor(board) + width + SIDE_LIFT <= H &&
+      tray.height + SIDE_LIFT <= H;
     return { board, tray, fits };
   };
 
@@ -190,8 +189,10 @@ export function playLayout(
 
   if (sideWidth >= stackedWidth * SIDE_ADVANTAGE) {
     const { board, tray } = beside(sideWidth);
-    return { board, tray, side: true, gap: SIDE_GAP, lift: sideLift, strip: stripFor(board) };
+    const strip = stripFor(board, stripGapFor(board));
+    return { board, tray, side: true, gap: SIDE_GAP, lift: SIDE_LIFT, strip };
   }
   const { board, tray } = stacked(stackedWidth);
-  return { board, tray, side: false, gap: STACKED_GAP, lift: stackedLift, strip: stripFor(board) };
+  const strip = stripFor(board, stripGapFor(board));
+  return { board, tray, side: false, gap: STACKED_GAP, lift: STACKED_LIFT, strip };
 }

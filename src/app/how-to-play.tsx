@@ -1,9 +1,11 @@
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { MiniGrid } from '@/components/MiniGrid';
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { ScreenScroll } from '@/components/ScreenScroll';
 import type { TileState } from '@/components/Tile';
+import { useRoomy } from '@/hooks/useRoomy';
 import { useSettings } from '@/state/SettingsContext';
 import { fonts, makeStyles, radius, spacing, type, useColors } from '@/theme';
 
@@ -75,14 +77,18 @@ const EXAMPLES: Example[] = [
   },
 ];
 
+/** Tablets show the examples two to a row. */
+const EXAMPLE_PAIRS: Example[][] = [];
+for (let i = 0; i < EXAMPLES.length; i += 2) EXAMPLE_PAIRS.push(EXAMPLES.slice(i, i + 2));
+
 export default function HowToPlay() {
   const styles = useStyles();
   const controls = useSettings().showDefinitions ? CONTROLS_READ : CONTROLS_MOVE;
-  const colors = useColors();
+  const roomy = useRoomy();
   return (
     <Screen>
       <ScreenHeader title="How to Play" />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScreenScroll contentContainerStyle={styles.content}>
         <Text accessibilityRole="header" style={styles.heading}>
           Rules
         </Text>
@@ -106,21 +112,35 @@ export default function HowToPlay() {
         <Text accessibilityRole="header" style={[styles.heading, { marginTop: spacing.lg }]}>
           Examples
         </Text>
-        {EXAMPLES.map((ex, i) => {
-          const tint = ex.ok ? colors.valid : colors.invalid;
-          return (
-            <View key={i} style={styles.example}>
-              <View style={styles.exampleHead}>
-                <Text style={[styles.badge, { color: tint }]}>{ex.ok ? '✓' : '✗'}</Text>
-                <Text style={[styles.exampleTitle, { color: tint }]}>{ex.title}</Text>
+        {roomy
+          ? EXAMPLE_PAIRS.map((pair, i) => (
+              <View key={i} style={styles.exampleRow}>
+                {pair.map((ex, j) => (
+                  <ExampleCard key={j} example={ex} style={styles.exampleCell} />
+                ))}
+                {/* Keeps a lone last card at half width. */}
+                {pair.length === 1 ? <View style={styles.exampleCell} /> : null}
               </View>
-              <MiniGrid rows={ex.rows} marks={ex.marks} />
-              <Text style={styles.body}>{ex.text}</Text>
-            </View>
-          );
-        })}
-      </ScrollView>
+            ))
+          : EXAMPLES.map((ex, i) => <ExampleCard key={i} example={ex} />)}
+      </ScreenScroll>
     </Screen>
+  );
+}
+
+function ExampleCard({ example: ex, style }: { example: Example; style?: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
+  const colors = useColors();
+  const tint = ex.ok ? colors.valid : colors.invalid;
+  return (
+    <View style={[styles.example, style]}>
+      <View style={styles.exampleHead}>
+        <Text style={[styles.badge, { color: tint }]}>{ex.ok ? '✓' : '✗'}</Text>
+        <Text style={[styles.exampleTitle, { color: tint }]}>{ex.title}</Text>
+      </View>
+      <MiniGrid rows={ex.rows} marks={ex.marks} />
+      <Text style={styles.body}>{ex.text}</Text>
+    </View>
   );
 }
 
@@ -136,6 +156,9 @@ const useStyles = makeStyles((c) => ({
     padding: spacing.md,
     gap: spacing.sm,
   },
+  /** Tablets: two examples side by side, matching heights. */
+  exampleRow: { flexDirection: 'row', gap: spacing.md },
+  exampleCell: { flex: 1 },
   exampleHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   badge: { fontFamily: fonts.black, fontSize: 18 },
   exampleTitle: { ...type.heading, fontFamily: fonts.extraBold },
