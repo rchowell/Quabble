@@ -1,11 +1,9 @@
 import { Pressable, Text, View } from 'react-native';
 
+import { tileRadius } from '@/components/playLayout';
 import { makeStyles, type, useColors } from '@/theme';
 
 export type TileState = 'idle' | 'valid' | 'invalid';
-
-/** Corner radius of a tile of the given size (board wells match it). */
-export const tileRadius = (size: number) => Math.round(size * 0.22);
 
 /** Opacity of a placed tile that isn't part of any valid word. */
 const DIM = 0.65;

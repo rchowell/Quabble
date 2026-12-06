@@ -7,16 +7,18 @@ import {
   Pressable,
   ScrollView,
   Text,
+  useWindowDimensions,
   View,
   type LayoutChangeEvent,
 } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
-import { Board, cellSizeFor, tileSizeFor } from '@/components/Board';
-import { DiceTray, TRAY_TILE } from '@/components/DiceTray';
+import { Board } from '@/components/Board';
+import { DiceTray } from '@/components/DiceTray';
 import { DragLayer } from '@/components/DragLayer';
 import { MenuButton } from '@/components/MenuButton';
 import { Overlay } from '@/components/Overlay';
+import { isRoomy, playLayout } from '@/components/playLayout';
 import { Screen } from '@/components/Screen';
 import { goBackOrHome, ScreenHeader } from '@/components/ScreenHeader';
 import { DictionaryProvider, type Definition } from '@/game/dictionary';
@@ -25,11 +27,6 @@ import { useGame } from '@/game/useGame';
 import { useHaptics } from '@/hooks/useHaptics';
 import { useSettings } from '@/state/SettingsContext';
 import { makeStyles, radius, spacing, type, useColors } from '@/theme';
-
-/** Space between the board and the tray. */
-const TRAY_GAP = spacing.sm;
-/** Extra space under the board and tray, so they sit a little above the middle of the play area. */
-const LIFT = spacing.xxl;
 
 /** Play screen: opens the word list, then runs the round. */
 export default function PlayScreen() {
@@ -84,23 +81,22 @@ function PlayGame() {
   const styles = useStyles();
   const haptics = useHaptics();
   const { showDefinitions, swapTiles } = useSettings();
-  // The board is the largest square that fits above the tray, in the space between the header
-  // and the Reset button. The board and tray are centred together in that space.
+  const game = useGame(BOARD_SIZE, { swapTiles });
+  // The board is the largest that fits with the tray, in the space between the header and the
+  // Reset button; the two are centred together there. Tablets get more room around the grid, and in
+  // landscape the tray moves beside it (see `playLayout`).
+  const roomy = isRoomy(useWindowDimensions());
   const [area, setArea] = useState({ width: 0, height: 0 });
-  const [trayHeight, setTrayHeight] = useState(0);
   const onPlayAreaLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setArea({ width, height });
   }, []);
-  const onTrayLayout = useCallback((e: LayoutChangeEvent) => {
-    setTrayHeight(e.nativeEvent.layout.height);
-  }, []);
-  const measured = area.width > 0 && trayHeight > 0;
-  const boardWidth = measured
-    ? Math.floor(Math.min(area.width, area.height - LIFT - trayHeight - TRAY_GAP))
-    : 0;
+  const slots = game.tray.length;
+  const layout = useMemo(
+    () => (area.width > 0 ? playLayout(area, roomy, slots) : null),
+    [area, roomy, slots]
+  );
 
-  const game = useGame(BOARD_SIZE, { swapTiles });
   const {
     solved,
     words,
@@ -195,15 +191,15 @@ function PlayGame() {
     <View style={styles.root}>
       <DragLayer
         boardSize={BOARD_SIZE}
-        ghostSize={Math.max(cellSizeFor(boardWidth), TRAY_TILE)}
-        boardTileSize={tileSizeFor(boardWidth)}
+        ghostSize={layout ? Math.max(layout.board.cell, layout.tray.tile) : 0}
+        boardTileSize={layout?.board.tile ?? 0}
         onDrop={game.drop}
         blocked={swapTiles ? null : game.blocked}
         trayBlocked={swapTiles ? null : game.trayBlocked}
         onDragStart={haptics.select}>
-        <Screen style={styles.screen}>
+        <Screen style={[styles.screen, roomy && styles.screenRoomy]}>
           {/* Title left empty: space reserved for future header content. */}
-          <View style={styles.header}>
+          <View style={!roomy && styles.header}>
             <ScreenHeader
               title={null}
               left={{ label: 'Menu', icon: 'menu', onPress: () => setMenuOpen(true) }}
@@ -211,71 +207,84 @@ function PlayGame() {
             />
           </View>
 
-          <View style={styles.playArea} onLayout={onPlayAreaLayout}>
-            <View>
-              {boardWidth > 0 ? (
-                <Board
-                  game={game}
-                  width={boardWidth}
-                  celebrate={solved}
-                  onCelebrated={onCelebrated}
-                />
-              ) : null}
-              {/* Floats over the board's bottom edge so showing it doesn't resize the board. */}
-              {game.checkFailed ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Couldn't check your words. Tap to try again."
-                  onPress={game.retryCheck}
-                  style={styles.banner}>
-                  <Text style={styles.bannerText}>
-                    Couldn’t check your words. Tap to try again.
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-            {/*
-              Once solved, the (empty) tray stays laid out but invisible, so the board doesn't
-              move, and the result panel takes its place.
-            */}
-            <View onLayout={onTrayLayout}>
+          <View
+            style={[styles.playArea, layout && { paddingBottom: layout.lift }]}
+            onLayout={onPlayAreaLayout}>
+            {layout && layout.board.width > 0 ? (
               <View
-                style={solved && styles.hidden}
-                pointerEvents={solved ? 'none' : 'auto'}
-                importantForAccessibility={solved ? 'no-hide-descendants' : 'auto'}
-                accessibilityElementsHidden={solved}>
-                <DiceTray
-                  dice={game.dice}
-                  tray={game.tray}
-                  rollId={game.rollId}
-                  selectedId={game.selected}
-                  onTilePress={(d) => game.pressTrayTile(d.id)}
-                  onSlotPress={game.pressTraySlot}
-                  onTrayPress={game.pressTray}
-                />
-              </View>
-              {revealed ? (
-                <Animated.View
-                  entering={FadeInDown.springify().damping(14)}
-                  style={styles.result}
-                  accessibilityLiveRegion="polite">
-                  <Text accessibilityRole="header" style={styles.resultTitle}>
-                    Solved!
-                  </Text>
-                  <View style={styles.resultActions}>
-                    <MenuButton
-                      label="Play Again"
-                      variant="primary"
-                      onPress={newRoll}
-                      style={styles.resultPrimary}
+                style={[
+                  styles.group,
+                  { flexDirection: layout.side ? 'row' : 'column', gap: layout.gap },
+                ]}>
+                <View>
+                  <Board
+                    game={game}
+                    metrics={layout.board}
+                    celebrate={solved}
+                    onCelebrated={onCelebrated}
+                  />
+                  {/* Floats over the board's bottom edge so showing it doesn't resize the board. */}
+                  {game.checkFailed ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Couldn't check your words. Tap to try again."
+                      onPress={game.retryCheck}
+                      style={styles.banner}>
+                      <Text style={styles.bannerText}>
+                        Couldn’t check your words. Tap to try again.
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+                {/*
+                  Once solved, the (empty) tray stays laid out but invisible, so the board doesn't
+                  move, and the result panel takes its place.
+                */}
+                <View>
+                  <View
+                    style={solved && styles.hidden}
+                    pointerEvents={solved ? 'none' : 'auto'}
+                    importantForAccessibility={solved ? 'no-hide-descendants' : 'auto'}
+                    accessibilityElementsHidden={solved}>
+                    <DiceTray
+                      dice={game.dice}
+                      tray={game.tray}
+                      rollId={game.rollId}
+                      selectedId={game.selected}
+                      tileSize={layout.tray.tile}
+                      gap={layout.tray.gap}
+                      vertical={layout.tray.vertical}
+                      onTilePress={(d) => game.pressTrayTile(d.id)}
+                      onSlotPress={game.pressTraySlot}
+                      onTrayPress={game.pressTray}
                     />
-                    {showDefinitions ? (
-                      <MenuButton label="Words" onPress={() => setWordsOpen(true)} />
-                    ) : null}
                   </View>
-                </Animated.View>
-              ) : null}
-            </View>
+                  {revealed ? (
+                    <Animated.View
+                      entering={FadeInDown.springify().damping(14)}
+                      style={styles.result}
+                      accessibilityLiveRegion="polite">
+                      <Text accessibilityRole="header" style={styles.resultTitle}>
+                        Solved!
+                      </Text>
+                      {/* Stacked when the tray stands beside the board: its footprint is narrow. */}
+                      <View
+                        style={[styles.resultActions, layout.side && styles.resultActionsColumn]}>
+                        <MenuButton
+                          label="Play Again"
+                          variant="primary"
+                          onPress={newRoll}
+                          style={!layout.side && styles.resultPrimary}
+                        />
+                        {showDefinitions ? (
+                          <MenuButton label="Words" onPress={() => setWordsOpen(true)} />
+                        ) : null}
+                      </View>
+                    </Animated.View>
+                  ) : null}
+                </View>
+              </View>
+            ) : null}
           </View>
 
           {/* Kept apart from the tray at the bottom of the screen so it isn't hit by accident. */}
@@ -334,9 +343,16 @@ const useStyles = makeStyles((c) => ({
    * bottom padding, so Reset sits at the bottom (the safe area still clears the home indicator).
    */
   screen: { paddingHorizontal: spacing.sm, paddingBottom: 0 },
+  /**
+   * Tablets: the full width, not the usual centred column, with the usual 24pt side margin (the
+   * board's frame brings its own padding).
+   */
+  screenRoomy: { maxWidth: '100%', paddingHorizontal: spacing.lg },
   /** Puts the header back at the usual 24pt from the screen edge. */
   header: { paddingHorizontal: spacing.lg - spacing.sm },
-  playArea: { flex: 1, justifyContent: 'center', gap: TRAY_GAP, paddingBottom: LIFT },
+  playArea: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  /** The board and tray, centred together; a row when the tray stands beside the board. */
+  group: { alignItems: 'center' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   center: { textAlign: 'center' },
   clear: { alignSelf: 'center', minHeight: 44 },
@@ -362,6 +378,7 @@ const useStyles = makeStyles((c) => ({
     width: '100%',
     maxWidth: 360,
   },
+  resultActionsColumn: { flexDirection: 'column' },
   resultPrimary: { flex: 1 },
   errorTitle: { ...type.heading, color: c.text },
   banner: {

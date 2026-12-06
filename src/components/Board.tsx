@@ -12,14 +12,11 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { DraggableTile, useDrag } from '@/components/DragLayer';
-import { Tile, tileRadius } from '@/components/Tile';
+import { CELL_INSET, tileRadius, type BoardMetrics } from '@/components/playLayout';
+import { Tile } from '@/components/Tile';
 import { BOARD_SIZE, posKey, type Pos } from '@/game/grid';
 import type { Game } from '@/game/useGame';
 import { makeStyles, useColors } from '@/theme';
-
-/** Inset between a cell's edge and its tile: a hairline gap keeps neighbouring dice distinct. */
-const INSET = 1;
-export const BOARD_PADDING = 4;
 
 /** Celebration wave: delay between one diagonal of tiles and the next. */
 const WAVE_STEP_MS = 70;
@@ -28,16 +25,10 @@ const HOP_MS = 420;
 /** Pause after the wave before `onCelebrated` fires, so the finished grid gets a beat on its own. */
 const WAVE_TAIL_MS = 250;
 
-/** Width of one board cell for a board of the given outer width. */
-export const cellSizeFor = (boardWidth: number) => (boardWidth - BOARD_PADDING * 2) / BOARD_SIZE;
-
-/** Size of a tile sitting in a board cell, for a board of the given outer width. */
-export const tileSizeFor = (boardWidth: number) => cellSizeFor(boardWidth) - INSET * 2;
-
 interface Props {
   game: Game;
-  /** Outer width (and height) of the board. */
-  width: number;
+  /** Size of the board, its cells and its frame (see `boardMetrics`). */
+  metrics: BoardMetrics;
   /**
    * The puzzle is solved: tiles are locked in place (no tap or drag) and hop in a wave from the
    * top-left corner to the bottom-right.
@@ -48,13 +39,12 @@ interface Props {
 }
 
 /** The 9×9 play grid. Tap a cell to place the selected tile; tap or drag placed tiles to move them. */
-export function Board({ game, width, celebrate = false, onCelebrated }: Props) {
+export function Board({ game, metrics, celebrate = false, onCelebrated }: Props) {
   const styles = useStyles();
   const reduceMotion = useReducedMotion();
   const colors = useColors();
   const { hover, setBoardView } = useDrag();
-  const cell = cellSizeFor(width);
-  const tileSize = tileSizeFor(width);
+  const { cell, tile: tileSize } = metrics;
   /**
    * What an empty cell shows: a flat, tile-sized well with a tile's corners. There is no board
    * slab, so the wells alone draw the grid. Also shown in place of a tile while it is picked up.
@@ -101,13 +91,23 @@ export function Board({ game, width, celebrate = false, onCelebrated }: Props) {
   }, [celebrate, reduceMotion]);
 
   return (
-    <View style={[styles.board, { width, height: width }]}>
+    <View
+      style={[
+        styles.board,
+        { width: metrics.width, height: metrics.width, padding: metrics.padding },
+      ]}>
       <View ref={setBoardView} style={styles.grid} collapsable={false}>
         <Animated.View
           pointerEvents="none"
           style={[
             styles.hover,
-            { width: cell, height: cell, borderColor: colors.accent },
+            {
+              width: cell,
+              height: cell,
+              borderColor: colors.accent,
+              borderRadius: tileRadius(cell),
+              borderWidth: Math.max(2, Math.round(cell * 0.035)),
+            },
             hoverStyle,
           ]}
         />
@@ -184,13 +184,10 @@ function Hop({ delay, height, children }: { delay: number; height: number; child
 }
 
 const useStyles = makeStyles((c) => ({
-  board: {
-    alignSelf: 'center',
-    padding: BOARD_PADDING,
-  },
+  board: { alignSelf: 'center' },
   grid: { flex: 1 },
   row: { flexDirection: 'row' },
-  cell: { padding: INSET, alignItems: 'center', justifyContent: 'center' },
+  cell: { padding: CELL_INSET, alignItems: 'center', justifyContent: 'center' },
   well: { backgroundColor: c.gridWell },
-  hover: { position: 'absolute', left: 0, top: 0, borderWidth: 2, borderRadius: 8 },
+  hover: { position: 'absolute', left: 0, top: 0 },
 }));
