@@ -10,6 +10,10 @@ export interface Settings {
   theme: ThemePreference;
   accent: AccentPreference;
   haptics: boolean;
+  /**
+   * Show what words mean as you play, in a strip above the board. On, tapping a placed tile shows
+   * its word (tiles move by dragging); off, the tap picks the tile up.
+   */
   showDefinitions: boolean;
   /** Placing a tile on another swaps them; off, it goes to the nearest open cell. */
   swapTiles: boolean;
@@ -29,7 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'light',
   accent: 'terracotta',
   haptics: true,
-  showDefinitions: true,
+  showDefinitions: false,
   swapTiles: false,
 };
 

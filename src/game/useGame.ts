@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { DICE, rollDice, type RolledDie } from '@/game/dice';
 import { useDictionary } from '@/game/dictionary';
@@ -24,7 +24,8 @@ import {
   shuffleTray as shuffled,
   syncTray,
 } from '@/game/tray';
-import { findRuns, validateGrid, type GridResult } from '@/game/validate';
+import { findRuns, validateGrid, type CheckedRun, type GridResult } from '@/game/validate';
+import { formatDefinition, newlyPlayed, nextTileRun, runKey } from '@/game/wordInfo';
 import { useHaptics } from '@/hooks/useHaptics';
 import { loadJSON, saveJSON } from '@/state/storage';
 
@@ -89,11 +90,22 @@ interface Checked {
   result: GridResult;
 }
 
+interface Options {
+  /** Placing a tile on another swaps them; off, it goes to the nearest open cell. */
+  swapTiles?: boolean;
+  /**
+   * Tapping a placed tile shows its word (`reading`) instead of picking it up; placed tiles move by
+   * dragging, or by `pickUp`. On while definitions are shown.
+   */
+  tapReads?: boolean;
+}
+
 /**
  * Play state for one round: the roll, where each tile sits, the selected tile (tap-to-place),
- * and the live grid check. The game in progress is saved between launches.
+ * the live grid check, and the word whose definition is showing. The game in progress is saved
+ * between launches.
  */
-export function useGame(boardSize: number, { swapTiles = false }: { swapTiles?: boolean } = {}) {
+export function useGame(boardSize: number, { swapTiles = false, tapReads = false }: Options = {}) {
   const dictionary = useDictionary();
   const haptics = useHaptics();
 
@@ -106,6 +118,13 @@ export function useGame(boardSize: number, { swapTiles = false }: { swapTiles?: 
   /** Set when the last word lookup failed; bumping `retryToken` re-runs the check. */
   const [checkFailed, setCheckFailed] = useState(false);
   const [retryToken, setRetryToken] = useState(0);
+  /** The word whose definition is showing (see `runKey`): the last one played or tapped. */
+  const [shownKey, setShownKey] = useState<string | null>(null);
+  /**
+   * Runs at the last check, to tell which words a move formed. Null until the first check of a
+   * roll, so opening a saved game (or a new or replayed roll) doesn't count as playing its words.
+   */
+  const prevRuns = useRef<CheckedRun[] | null>(null);
 
   const { dice, placements, tray } = game;
   /** Filled tray slots: what a drag into the tray must avoid when not swapping. */
@@ -129,8 +148,11 @@ export function useGame(boardSize: number, { swapTiles = false }: { swapTiles?: 
       .then(() => {
         if (cancelled) return;
         const result = validateGrid(tiles, dice.length, (w) => dictionary.isWordCached(w) === true);
+        const played = prevRuns.current ? newlyPlayed(prevRuns.current, result.runs) : null;
+        prevRuns.current = result.runs;
         setChecked({ tiles, result });
         setCheckFailed(false);
+        if (played) setShownKey(runKey(played));
       })
       .catch((e) => {
         console.warn('Dictionary lookup failed', e);
@@ -159,22 +181,26 @@ export function useGame(boardSize: number, { swapTiles = false }: { swapTiles?: 
     });
   }, []);
 
-  const newRoll = useCallback(() => {
-    setGame(freshGame());
+  /** A new round begins (new roll or replay): forget the selection, the check and the word shown. */
+  const resetRound = useCallback(() => {
     setRollId((n) => n + 1);
     setSelected(null);
     setChecked(null);
     setCheckFailed(false);
+    setShownKey(null);
+    prevRuns.current = null;
   }, []);
+
+  const newRoll = useCallback(() => {
+    setGame(freshGame());
+    resetRound();
+  }, [resetRound]);
 
   /** Start the round over with the same roll: every tile back in the tray, in its first order. */
   const restart = useCallback(() => {
     setGame((g) => ({ ...g, placements: emptyPlacements(g.dice), tray: initialTray(g.dice) }));
-    setRollId((n) => n + 1);
-    setSelected(null);
-    setChecked(null);
-    setCheckFailed(false);
-  }, []);
+    resetRound();
+  }, [resetRound]);
 
   /** Rearrange the tiles in the tray at random. */
   const shuffleTray = useCallback(() => {
@@ -230,15 +256,23 @@ export function useGame(boardSize: number, { swapTiles = false }: { swapTiles?: 
     [haptics]
   );
 
-  /** Tap a board cell: place the selected tile there (swapping), or pick up the tile on it. */
+  /**
+   * Tap a board cell: place the selected tile there (swapping). With nothing selected, a tap on a
+   * tile shows its next word (`tapReads`) or picks it up.
+   */
   const pressCell = useCallback(
     (pos: Pos) => {
       const occupant = occupied.get(posKey(pos));
       if (selected === null) {
-        if (occupant !== undefined) {
+        if (occupant === undefined) return;
+        if (tapReads) {
+          const run = nextTileRun(result?.runs ?? [], occupant, shownKey);
+          if (!run) return;
+          setShownKey(runKey(run));
+        } else {
           setSelected(occupant);
-          haptics.select();
         }
+        haptics.select();
         return;
       }
       if (occupant === selected) {
@@ -249,7 +283,16 @@ export function useGame(boardSize: number, { swapTiles = false }: { swapTiles?: 
       setSelected(null);
       haptics.tap();
     },
-    [occupied, selected, update, place, haptics]
+    [occupied, selected, tapReads, result, shownKey, update, place, haptics]
+  );
+
+  /** Select a placed tile to move it by tapping: the accessible stand-in for a drag when taps read. */
+  const pickUp = useCallback(
+    (id: number) => {
+      setSelected(id);
+      haptics.select();
+    },
+    [haptics]
   );
 
   /** Tap the tray area: send the selected board tile back. */
@@ -293,12 +336,19 @@ export function useGame(boardSize: number, { swapTiles = false }: { swapTiles?: 
     [inBounds, update, place, sendToTray, haptics]
   );
 
-  /** Distinct valid words in the grid, longest first. */
-  const words = useMemo(() => {
-    if (!result) return [];
-    const ws = result.runs.filter((r) => r.valid).map((r) => r.word);
-    return [...new Set(ws)].sort((a, b) => b.length - a.length || a.localeCompare(b));
-  }, [result]);
+  /**
+   * The word showing in the definition strip, with what it means on one line; null once the word
+   * is no longer on the board. Every word on the board has been looked up, so its definition is
+   * cached.
+   */
+  const reading = useMemo(() => {
+    const run = result?.runs.find((r) => runKey(r) === shownKey);
+    if (!run) return null;
+    return {
+      word: run.word,
+      definition: formatDefinition(dictionary.definitionOf(run.word) ?? ''),
+    };
+  }, [result, shownKey, dictionary]);
 
   return {
     dice,
@@ -309,11 +359,12 @@ export function useGame(boardSize: number, { swapTiles = false }: { swapTiles?: 
     occupied,
     blocked,
     selected,
+    tapReads,
     tileStates: result?.tileStates ?? {},
     solved,
     checkFailed,
     retryCheck,
-    words,
+    reading,
     newRoll,
     restart,
     clearBoard,
@@ -321,9 +372,9 @@ export function useGame(boardSize: number, { swapTiles = false }: { swapTiles?: 
     pressTrayTile,
     pressTraySlot,
     pressCell,
+    pickUp,
     pressTray,
     drop,
-    define: dictionary.define,
   };
 }
 

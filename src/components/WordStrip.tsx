@@ -1,0 +1,56 @@
+import { useEffect } from 'react';
+import { AccessibilityInfo, Text, View } from 'react-native';
+
+import { STRIP_DEFINITION_LINE, STRIP_LINE_GAP, STRIP_WORD_LINE } from '@/components/playLayout';
+import { makeStyles, type } from '@/theme';
+
+interface Props {
+  /** Size of the strip and the space under it, from `playLayout`. */
+  width: number;
+  height: number;
+  gap: number;
+  /** The word last played or tapped, and what it means; null for nothing yet (the strip is empty). */
+  reading: { word: string; definition: string } | null;
+}
+
+/** Above the board: the word last played or tapped, and what it means underneath. */
+export function WordStrip({ width, height, gap, reading }: Props) {
+  const styles = useStyles();
+  const word = reading?.word;
+  const definition = reading?.definition;
+
+  useEffect(() => {
+    if (word)
+      AccessibilityInfo.announceForAccessibility(definition ? `${word}: ${definition}` : word);
+  }, [word, definition]);
+
+  return (
+    <View style={[styles.strip, { width, height, marginBottom: gap }]}>
+      {word ? (
+        <>
+          <Text style={styles.word} numberOfLines={1}>
+            {word}
+          </Text>
+          <Text
+            style={styles.definition}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}>
+            {definition}
+          </Text>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  strip: { alignSelf: 'center', justifyContent: 'flex-end', gap: STRIP_LINE_GAP },
+  word: { ...type.heading, lineHeight: STRIP_WORD_LINE, color: c.text },
+  definition: {
+    ...type.body,
+    fontSize: 15,
+    lineHeight: STRIP_DEFINITION_LINE,
+    color: c.textMuted,
+  },
+}));

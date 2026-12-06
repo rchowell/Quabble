@@ -61,7 +61,7 @@ export default function SettingsScreen() {
         <SettingsSection title="Gameplay">
           <ToggleRow
             label="Show definitions"
-            hint="After solving, see what each word in your grid means."
+            hint="See what each word means as you play. Tapping a placed tile shows its word, so tiles move by dragging."
             value={s.showDefinitions}
             onChange={s.setShowDefinitions}
           />

@@ -5,7 +5,6 @@ import {
   ActivityIndicator,
   BackHandler,
   Pressable,
-  ScrollView,
   Text,
   useWindowDimensions,
   View,
@@ -21,7 +20,8 @@ import { Overlay } from '@/components/Overlay';
 import { isRoomy, playLayout } from '@/components/playLayout';
 import { Screen } from '@/components/Screen';
 import { goBackOrHome, ScreenHeader } from '@/components/ScreenHeader';
-import { DictionaryProvider, type Definition } from '@/game/dictionary';
+import { WordStrip } from '@/components/WordStrip';
+import { DictionaryProvider } from '@/game/dictionary';
 import { BOARD_SIZE } from '@/game/grid';
 import { useGame } from '@/game/useGame';
 import { useHaptics } from '@/hooks/useHaptics';
@@ -81,10 +81,10 @@ function PlayGame() {
   const styles = useStyles();
   const haptics = useHaptics();
   const { showDefinitions, swapTiles } = useSettings();
-  const game = useGame(BOARD_SIZE, { swapTiles });
-  // The board is the largest that fits with the tray, in the space between the header and the
-  // Reset button; the two are centred together there. Tablets get more room around the grid, and in
-  // landscape the tray moves beside it (see `playLayout`).
+  const game = useGame(BOARD_SIZE, { swapTiles, tapReads: showDefinitions });
+  // The board is the largest that fits with the tray (and the word strip above it), in the space
+  // between the header and the Reset button; they're centred together there. Tablets get more room
+  // around the grid, and in landscape the tray moves beside it (see `playLayout`).
   const roomy = isRoomy(useWindowDimensions());
   const [area, setArea] = useState({ width: 0, height: 0 });
   const onPlayAreaLayout = useCallback((e: LayoutChangeEvent) => {
@@ -93,22 +93,19 @@ function PlayGame() {
   }, []);
   const slots = game.tray.length;
   const layout = useMemo(
-    () => (area.width > 0 ? playLayout(area, roomy, slots) : null),
-    [area, roomy, slots]
+    () => (area.width > 0 ? playLayout(area, roomy, slots, { strip: showDefinitions }) : null),
+    [area, roomy, slots, showDefinitions]
   );
 
   const {
     solved,
-    words,
-    define,
+    reading,
     newRoll: resetRound,
     restart: restartRound,
     clearBoard: clearTiles,
     shuffleTray,
   } = game;
   const [menuOpen, setMenuOpen] = useState(false);
-  const [definitions, setDefinitions] = useState<Definition[] | null>(null);
-  const [wordsOpen, setWordsOpen] = useState(false);
   /**
    * The roll whose celebration has finished. The result panel shows only then, so the finished
    * grid gets its moment first; a new roll changes `rollId`, which hides the panel again.
@@ -126,34 +123,20 @@ function PlayGame() {
     [game.dice, game.placements]
   );
 
-  // Celebrate the solve and fetch the words' definitions for the Solved card.
   useEffect(() => {
-    if (!solved) return;
-    haptics.success();
-    if (!showDefinitions) return;
-    let cancelled = false;
-    define(words)
-      .then((d) => !cancelled && setDefinitions(d))
-      .catch((e) => console.warn('Definition lookup failed', e));
-    return () => {
-      cancelled = true;
-    };
-  }, [solved, showDefinitions, words, define, haptics]);
+    if (solved) haptics.success();
+  }, [solved, haptics]);
 
   const newRoll = useCallback(() => {
     resetRound();
-    setDefinitions(null);
     setMenuOpen(false);
-    setWordsOpen(false);
     haptics.select();
   }, [resetRound, haptics]);
 
   /** Replay the same roll from an empty board (the solved screen's Reset). */
   const restart = useCallback(() => {
     restartRound();
-    setDefinitions(null);
     setMenuOpen(false);
-    setWordsOpen(false);
     haptics.select();
   }, [restartRound, haptics]);
 
@@ -168,7 +151,6 @@ function PlayGame() {
 
   const quitToMenu = () => {
     setMenuOpen(false);
-    setWordsOpen(false);
     goBackOrHome();
   };
 
@@ -176,15 +158,11 @@ function PlayGame() {
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (wordsOpen) {
-          setWordsOpen(false);
-          return true;
-        }
         setMenuOpen((p) => !p);
         return true;
       });
       return () => sub.remove();
-    }, [wordsOpen])
+    }, [])
   );
 
   return (
@@ -217,6 +195,7 @@ function PlayGame() {
                   { flexDirection: layout.side ? 'row' : 'column', gap: layout.gap },
                 ]}>
                 <View>
+                  {layout.strip ? <WordStrip {...layout.strip} reading={reading} /> : null}
                   <Board
                     game={game}
                     metrics={layout.board}
@@ -276,9 +255,6 @@ function PlayGame() {
                           onPress={newRoll}
                           style={!layout.side && styles.resultPrimary}
                         />
-                        {showDefinitions ? (
-                          <MenuButton label="Words" onPress={() => setWordsOpen(true)} />
-                        ) : null}
                       </View>
                     </Animated.View>
                   ) : null}
@@ -313,24 +289,12 @@ function PlayGame() {
         </Screen>
       </DragLayer>
 
-      <Overlay visible={menuOpen && !wordsOpen} title="Menu">
+      <Overlay visible={menuOpen} title="Menu">
         <MenuButton label="Resume" variant="primary" onPress={() => setMenuOpen(false)} />
         <MenuButton label="New Roll" onPress={newRoll} />
         <MenuButton label="How to Play" onPress={() => router.push('/how-to-play')} />
         <MenuButton label="Settings" onPress={() => router.push('/settings')} />
         <MenuButton label="Quit to Menu" variant="ghost" onPress={quitToMenu} />
-      </Overlay>
-
-      <Overlay visible={solved && wordsOpen} title="Your Words">
-        <ScrollView style={styles.wordsList} contentContainerStyle={styles.wordsListContent}>
-          {(definitions ?? words.map((word) => ({ word, definition: '' }))).map((d) => (
-            <Text key={d.word} style={styles.wordsBody}>
-              <Text style={styles.word}>{d.word}</Text>
-              {d.definition ? ` — ${d.definition}` : ''}
-            </Text>
-          ))}
-        </ScrollView>
-        <MenuButton label="Done" variant="primary" onPress={() => setWordsOpen(false)} />
       </Overlay>
     </View>
   );
@@ -393,8 +357,5 @@ const useStyles = makeStyles((c) => ({
     paddingVertical: spacing.sm,
   },
   bannerText: { ...type.body, color: c.invalid },
-  wordsList: { maxHeight: 320 },
-  wordsListContent: { gap: spacing.sm },
   wordsBody: { ...type.body, color: c.textMuted },
-  word: { ...type.body, color: c.text },
 }));

@@ -4,6 +4,7 @@ import { MiniGrid } from '@/components/MiniGrid';
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import type { TileState } from '@/components/Tile';
+import { useSettings } from '@/state/SettingsContext';
 import { fonts, makeStyles, radius, spacing, type, useColors } from '@/theme';
 
 // Mirrors RULES.md. Update both together.
@@ -17,12 +18,23 @@ const RULES = [
   'Use every letter to solve the puzzle. No timer, no score.',
 ];
 
-// How the board works in this app (UI, not rules).
-const CONTROLS = [
-  'Tap a tile in the tray, then tap an empty square to place it. Or drag it there.',
+// How the board works in this app (UI, not rules). With Show definitions on, tapping a placed tile
+// shows its word, so placed tiles move by dragging.
+const PLACE = 'Tap a tile in the tray, then tap an empty square to place it. Or drag it there.';
+const FADE =
+  'Tiles that are part of a word are solid. Tiles that are not part of any word fade out.';
+const CONTROLS_READ = [
+  PLACE,
+  'Drag a placed tile to move it. Dropping it on another tile swaps them.',
+  'Tap a placed tile to see what its word means. Tap again for its other word.',
+  'To send a tile back, drag it off the board.',
+  FADE,
+];
+const CONTROLS_MOVE = [
+  PLACE,
   'Tap or drag a placed tile to move it. Dropping it on another tile swaps them.',
   'To send a tile back, select it and tap the tray, or drag it off the board.',
-  'Tiles that are part of a word are solid. Tiles that are not part of any word fade out.',
+  FADE,
 ];
 
 interface Example {
@@ -65,6 +77,7 @@ const EXAMPLES: Example[] = [
 
 export default function HowToPlay() {
   const styles = useStyles();
+  const controls = useSettings().showDefinitions ? CONTROLS_READ : CONTROLS_MOVE;
   const colors = useColors();
   return (
     <Screen>
@@ -83,7 +96,7 @@ export default function HowToPlay() {
         <Text accessibilityRole="header" style={[styles.heading, { marginTop: spacing.lg }]}>
           Placing Tiles
         </Text>
-        {CONTROLS.map((r, i) => (
+        {controls.map((r, i) => (
           <View key={i} style={styles.rule}>
             <Text style={styles.bullet}>•</Text>
             <Text style={styles.body}>{r}</Text>

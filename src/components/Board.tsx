@@ -38,7 +38,10 @@ interface Props {
   onCelebrated?: () => void;
 }
 
-/** The 9×9 play grid. Tap a cell to place the selected tile; tap or drag placed tiles to move them. */
+/**
+ * The 9×9 play grid. Tap a cell to place the selected tile; drag placed tiles to move them. Tapping
+ * a placed tile shows its word (`game.tapReads`, also once solved) or picks it up to move it.
+ */
 export function Board({ game, metrics, celebrate = false, onCelebrated }: Props) {
   const styles = useStyles();
   const reduceMotion = useReducedMotion();
@@ -135,7 +138,12 @@ export function Board({ game, metrics, celebrate = false, onCelebrated }: Props)
                 return (
                   <View key={col} style={[styles.cell, { width: cell, height: cell }]}>
                     <Hop delay={(row + col - firstDiagonal) * WAVE_STEP_MS} height={tileSize}>
-                      <Tile letter={die.letter} size={tileSize} state="valid" />
+                      <Tile
+                        letter={die.letter}
+                        size={tileSize}
+                        state="valid"
+                        onPress={game.tapReads ? () => game.pressCell(pos) : undefined}
+                      />
                     </Hop>
                   </View>
                 );
@@ -149,6 +157,7 @@ export function Board({ game, metrics, celebrate = false, onCelebrated }: Props)
                     state={game.tileStates[id]}
                     selected={game.selected === id}
                     onTap={() => game.pressCell(pos)}
+                    onPickUp={game.tapReads ? () => game.pickUp(id) : undefined}
                     accessibilityLabel={`${where}, tile ${die.letter}`}
                     placeholder={emptyMarker}
                   />

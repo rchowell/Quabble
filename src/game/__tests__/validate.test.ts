@@ -1,21 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type { PlacedTile } from '@/game/grid';
+import { grid } from '@/game/testGrid';
 import { findRuns, validateGrid } from '@/game/validate';
 
 const WORDS = new Set(['CAT', 'CATS', 'TOE', 'ANT', 'AN', 'DOG']);
 const isWord = (w: string) => WORDS.has(w);
-
-/** Build tiles from rows like ['CAT', '..O']; '.' is empty. Ids follow reading order. */
-function grid(rows: string[]): PlacedTile[] {
-  const tiles: PlacedTile[] = [];
-  rows.forEach((row, r) =>
-    [...row].forEach((letter, c) => {
-      if (letter !== '.') tiles.push({ id: tiles.length, letter, row: r, col: c });
-    })
-  );
-  return tiles;
-}
 
 /** Check with every tile counted as placed, so only rules 2–4 apply (RULES.md examples use < 12 tiles). */
 const check = (rows: string[]) => {

@@ -341,6 +341,11 @@ interface TileProps {
   state?: TileState;
   selected?: boolean;
   onTap: () => void;
+  /**
+   * Offered to screen readers as a "Pick up" action: select the tile to move it, for when a tap
+   * does something else (it shows the tile's word) and a drag is out of reach.
+   */
+  onPickUp?: () => void;
   accessibilityLabel?: string;
   /**
    * Drawn in the tile's place while it is picked up: exactly what an empty spot here looks like,
@@ -349,7 +354,7 @@ interface TileProps {
   placeholder: ReactNode;
 }
 
-/** A tile that can be tapped (select / place) or dragged onto the board. */
+/** A tile that can be tapped (`onTap`: select, place, or show its word) or dragged onto the board. */
 export function DraggableTile({
   die,
   size,
@@ -358,6 +363,7 @@ export function DraggableTile({
   state,
   selected,
   onTap,
+  onPickUp,
   accessibilityLabel,
   placeholder,
 }: TileProps) {
@@ -466,8 +472,10 @@ export function DraggableTile({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? `Tile ${die.letter}`}
         accessibilityState={{ selected }}
-        accessibilityActions={[{ name: 'activate' }]}
-        onAccessibilityAction={onTap}>
+        accessibilityActions={onPickUp ? TAP_AND_PICK_UP : TAP}
+        onAccessibilityAction={(e) =>
+          e.nativeEvent.actionName === 'pickUp' ? onPickUp?.() : onTap()
+        }>
         {mine ? (
           placeholder
         ) : (
@@ -477,6 +485,9 @@ export function DraggableTile({
     </GestureDetector>
   );
 }
+
+const TAP = [{ name: 'activate' }];
+const TAP_AND_PICK_UP = [{ name: 'activate' }, { name: 'pickUp', label: 'Pick up' }];
 
 const styles = StyleSheet.create({
   root: { flex: 1 },

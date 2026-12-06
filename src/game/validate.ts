@@ -32,6 +32,12 @@ export interface GridResult {
   problems: Problem[];
 }
 
+/**
+ * A valid word of 3+ letters: what rule 3 asks every tile to be part of. Two-letter words are
+ * allowed in the grid but never count on their own.
+ */
+export const isLongWord = (r: CheckedRun) => r.valid && r.ids.length >= 3;
+
 /** Every maximal run of 2+ adjacent tiles, across and down. */
 export function findRuns(tiles: readonly PlacedTile[]): Run[] {
   const at = new Map<string, PlacedTile>();
@@ -108,7 +114,7 @@ export function validateGrid(
   for (const r of runs) {
     r.ids.forEach((id) => inRun.add(id));
     if (!r.valid) problems.push({ kind: 'not-a-word', word: r.word });
-    else if (r.ids.length >= 3) r.ids.forEach((id) => inLong.add(id));
+    else if (isLongWord(r)) r.ids.forEach((id) => inLong.add(id));
   }
 
   const tileStates: Record<number, TileCheck> = {};

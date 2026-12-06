@@ -30,20 +30,20 @@ export function DictionaryProvider({
   );
 }
 
-/** Lookups are shared across screens and rolls: the word list never changes at runtime. */
-const known = new Map<string, boolean>();
-
-export interface Definition {
-  word: string;
-  definition: string;
-}
+/**
+ * Lookups, shared across screens and rolls (the word list never changes at runtime): a word's
+ * definition, or `null` if it isn't a word. The definition comes with the validity check, so
+ * showing what a word means never needs another query.
+ */
+const known = new Map<string, string | null>();
 
 export interface Dictionary {
   /** Cached answer, or `undefined` if the word hasn't been looked up yet. */
   isWordCached: (word: string) => boolean | undefined;
   /** Look up any words not yet cached. Resolves once they all are. */
   lookup: (words: readonly string[]) => Promise<void>;
-  define: (words: readonly string[]) => Promise<Definition[]>;
+  /** The definition of a word already looked up, or `undefined`. */
+  definitionOf: (word: string) => string | undefined;
 }
 
 const placeholders = (n: number) => Array(n).fill('?').join(',');
@@ -55,34 +55,22 @@ export function useDictionary(): Dictionary {
     async (words: readonly string[]) => {
       const missing = [...new Set(words)].filter((w) => !known.has(w));
       if (!missing.length) return;
-      const rows = await db.getAllAsync<{ word: string }>(
-        `SELECT word FROM words WHERE word IN (${placeholders(missing.length)})`,
+      const rows = await db.getAllAsync<{ word: string; definition: string | null }>(
+        `SELECT word, definition FROM words WHERE word IN (${placeholders(missing.length)})`,
         missing
       );
-      const found = new Set(rows.map((r) => r.word));
-      for (const w of missing) known.set(w, found.has(w));
-    },
-    [db]
-  );
-
-  const define = useCallback(
-    async (words: readonly string[]) => {
-      const unique = [...new Set(words)];
-      if (!unique.length) return [];
-      const rows = await db.getAllAsync<Definition>(
-        `SELECT word, definition FROM words WHERE word IN (${placeholders(unique.length)})`,
-        unique
-      );
-      const byWord = new Map(rows.map((r) => [r.word, r.definition ?? '']));
-      return unique
-        .filter((w) => byWord.has(w))
-        .map((w) => ({ word: w, definition: byWord.get(w)! }));
+      const found = new Map(rows.map((r) => [r.word, r.definition ?? '']));
+      for (const w of missing) known.set(w, found.get(w) ?? null);
     },
     [db]
   );
 
   return useMemo(
-    () => ({ isWordCached: (w: string) => known.get(w), lookup, define }),
-    [lookup, define]
+    () => ({
+      isWordCached: (w: string) => (known.has(w) ? known.get(w) !== null : undefined),
+      lookup,
+      definitionOf: (w: string) => known.get(w) ?? undefined,
+    }),
+    [lookup]
   );
 }

@@ -42,6 +42,13 @@ describe('trayMetrics', () => {
   });
 });
 
+/** Height of the board column: the word strip and its gap (when shown), then the board. */
+const column = (l: ReturnType<typeof playLayout>) =>
+  (l.strip ? l.strip.height + l.strip.gap : 0) + l.board.width;
+
+/** With the word strip, as when Show definitions is on. */
+const withStrip = { strip: true };
+
 describe('playLayout', () => {
   it('keeps the phone layout: thin-margin board over default tray tiles', () => {
     const l = playLayout({ width: 386, height: 700 }, false, SLOTS);
@@ -56,29 +63,68 @@ describe('playLayout', () => {
     expect(l.tray.width).toBeLessThanOrEqual(300);
   });
 
-  it('fills a portrait tablet with a roomy board and the tray underneath', () => {
+  it('reserves the word strip above the board', () => {
+    const l = playLayout({ width: 386, height: 700 }, false, SLOTS, withStrip);
+    expect(l.strip?.height).toBeGreaterThan(0);
+    expect(column(l) + l.gap + l.tray.height + l.lift).toBeLessThanOrEqual(700);
+  });
+
+  it('has no strip when definitions are off', () => {
+    expect(playLayout({ width: 386, height: 700 }, false, SLOTS).strip).toBeNull();
+    expect(playLayout({ width: 984, height: 1180 }, true, SLOTS).strip).toBeNull();
+  });
+
+  it('keeps the full phone lift when there is room, so the board sits high', () => {
+    expect(playLayout({ width: 386, height: 700 }, false, SLOTS).lift).toBe(48);
+    expect(playLayout({ width: 386, height: 700 }, false, SLOTS, withStrip).lift).toBe(48);
+  });
+
+  it('gives up the phone lift before shrinking the board', () => {
+    // Room for a full-width board, but not the whole lift.
+    const snug = playLayout({ width: 359, height: 547 }, false, SLOTS, withStrip);
+    expect(snug.board.width).toBe(359);
+    expect(snug.lift).toBeGreaterThan(0);
+    expect(snug.lift).toBeLessThan(48);
+    expect(column(snug) + snug.gap + snug.tray.height + snug.lift).toBeCloseTo(547, 0);
+    // No room for a full-width board: no lift, and the column fills the height.
+    const tight = playLayout({ width: 359, height: 500 }, false, SLOTS, withStrip);
+    expect(tight.lift).toBe(0);
+    expect(tight.board.width).toBeLessThan(359);
+    expect(column(tight) + tight.gap + tight.tray.height).toBeLessThanOrEqual(500);
+    expect(column(tight) + tight.gap + tight.tray.height).toBeGreaterThan(499);
+  });
+
+  it.each([
+    ['without', {}],
+    ['with', withStrip],
+  ])('fills a portrait tablet with a roomy board and the tray underneath, %s the strip', (_, o) => {
     const area = { width: 984, height: 1180 };
-    const l = playLayout(area, true, SLOTS);
+    const l = playLayout(area, true, SLOTS, o);
     expect(l.side).toBe(false);
     expect(l.board.padding).toBeGreaterThan(l.board.cell * 0.4);
     expect(l.board.width).toBeLessThanOrEqual(area.width);
-    expect(l.board.width + l.gap + l.tray.height + l.lift).toBeLessThanOrEqual(area.height);
+    expect(column(l) + l.gap + l.tray.height + l.lift).toBeLessThanOrEqual(area.height);
     // Uses nearly all of the limiting dimension.
     const used = Math.max(
       l.board.width / area.width,
-      (l.board.width + l.gap + l.tray.height + l.lift) / area.height
+      (column(l) + l.gap + l.tray.height + l.lift) / area.height
     );
     expect(used).toBeGreaterThan(0.99);
     expect(l.tray.tile).toBeGreaterThan(TRAY_TILE);
   });
 
-  it('puts the tray beside the board in landscape, where that gives a bigger board', () => {
+  it.each([
+    ['without', {}],
+    ['with', withStrip],
+  ])('puts the tray beside the board in landscape, %s the strip', (_, o) => {
     const area = { width: 1328, height: 850 };
-    const l = playLayout(area, true, SLOTS);
+    const l = playLayout(area, true, SLOTS, o);
     expect(l.side).toBe(true);
     expect(l.tray.vertical).toBe(true);
     expect(l.board.width + l.gap + l.tray.width).toBeLessThanOrEqual(area.width);
-    expect(l.board.width + l.lift).toBeLessThanOrEqual(area.height);
-    expect(l.board.width + l.lift).toBeGreaterThan(area.height - 2);
+    // The strip adds to the board's column only.
+    expect(column(l) + l.lift).toBeLessThanOrEqual(area.height);
+    expect(column(l) + l.lift).toBeGreaterThan(area.height - 2);
+    expect(l.tray.height + l.lift).toBeLessThanOrEqual(area.height);
   });
 });
