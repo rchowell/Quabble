@@ -58,12 +58,17 @@ function AppStack() {
           headerShown: false,
           contentStyle: { backgroundColor: colors.bg },
           animation: 'fade',
-        }}
-      >
+        }}>
         <Stack.Screen name="index" options={{ title: 'Quabble' }} />
         <Stack.Screen name="play" options={{ title: 'Play', gestureEnabled: false }} />
-        <Stack.Screen name="how-to-play" options={{ title: 'How to Play', animation: 'slide_from_right' }} />
-        <Stack.Screen name="settings" options={{ title: 'Settings', animation: 'slide_from_right' }} />
+        <Stack.Screen
+          name="how-to-play"
+          options={{ title: 'How to Play', animation: 'slide_from_right' }}
+        />
+        <Stack.Screen
+          name="settings"
+          options={{ title: 'Settings', animation: 'slide_from_right' }}
+        />
         <Stack.Screen name="about" options={{ title: 'About', animation: 'slide_from_right' }} />
       </Stack>
     </>

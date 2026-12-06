@@ -38,10 +38,13 @@ export function Overlay({ visible, title, titleColor, subtitle, children }: Prop
         accessibilityViewIsModal
         style={[
           styles.card,
-          { transform: [{ scale: anim.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] },
-        ]}
-      >
-        <Text accessibilityRole="header" style={[styles.title, { color: titleColor ?? colors.text }]}>
+          {
+            transform: [{ scale: anim.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }],
+          },
+        ]}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.title, { color: titleColor ?? colors.text }]}>
           {title}
         </Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}

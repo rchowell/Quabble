@@ -1,7 +1,15 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { rollDice } from '@/game/dice';
-import { clearAll, clearInvalid, emptyPlacements, placeAt, placedTiles, placeNearestOpen, returnToTray } from '@/game/grid';
+import {
+  clearAll,
+  clearInvalid,
+  emptyPlacements,
+  placeAt,
+  placedTiles,
+  placeNearestOpen,
+  returnToTray,
+} from '@/game/grid';
 
 const dice = rollDice(() => 0);
 
@@ -55,7 +63,7 @@ describe('grid', () => {
       expect(p[1]).toEqual({ row: 4, col: 5 });
     });
 
-    it("moves a board tile next to the one it was dropped on instead of swapping", () => {
+    it('moves a board tile next to the one it was dropped on instead of swapping', () => {
       let p = placeAt(emptyPlacements(dice), 0, { row: 0, col: 0 });
       p = placeAt(p, 1, { row: 4, col: 4 });
       p = placeNearestOpen(p, 0, { row: 4, col: 4 }, 9, 4.1, 4.5);
@@ -102,10 +110,14 @@ describe('clearInvalid', () => {
   });
 
   it('sends everything back when every tile is valid', () => {
-    expect(clearInvalid(board(), { 0: 'valid', 1: 'valid', 2: 'valid' })).toEqual(clearAll(board()));
+    expect(clearInvalid(board(), { 0: 'valid', 1: 'valid', 2: 'valid' })).toEqual(
+      clearAll(board())
+    );
   });
 
   it('sends everything back when no tile is valid', () => {
-    expect(clearInvalid(board(), { 0: 'invalid', 1: 'invalid', 2: 'idle' })).toEqual(clearAll(board()));
+    expect(clearInvalid(board(), { 0: 'invalid', 1: 'invalid', 2: 'idle' })).toEqual(
+      clearAll(board())
+    );
   });
 });

@@ -4,7 +4,15 @@ import { Text, View } from 'react-native';
 import { makeStyles, spacing, type } from '@/theme';
 
 /** A titled group of settings, with an optional hint underneath. */
-export function SettingsSection({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+export function SettingsSection({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
   const styles = useStyles();
   return (
     <View style={styles.section}>

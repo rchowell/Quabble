@@ -20,8 +20,7 @@ export function MiniGrid({ rows, marks = {}, cell = 30 }: Props) {
     <View
       style={styles.grid}
       accessible
-      accessibilityLabel={`Grid: ${rows.map((r) => r.replace(/\./g, ' blank ')).join(', next row, ')}`}
-    >
+      accessibilityLabel={`Grid: ${rows.map((r) => r.replace(/\./g, ' blank ')).join(', next row, ')}`}>
       {rows.map((row, r) => (
         <View key={r} style={styles.row}>
           {[...row].map((ch, c) =>
@@ -29,7 +28,7 @@ export function MiniGrid({ rows, marks = {}, cell = 30 }: Props) {
               <View key={c} style={[styles.empty, { width: cell, height: cell }]} />
             ) : (
               <Tile key={c} letter={ch} size={cell} state={marks[`${r},${c}`]} />
-            ),
+            )
           )}
         </View>
       ))}

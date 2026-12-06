@@ -24,8 +24,7 @@ export function MenuButton({ label, onPress, variant = 'secondary', style, disab
         pressed && styles.pressed,
         disabled && styles.disabled,
         style,
-      ]}
-    >
+      ]}>
       <Text style={[styles.label, variant === 'primary' && styles.primaryLabel]}>{label}</Text>
     </Pressable>
   );

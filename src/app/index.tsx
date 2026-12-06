@@ -6,7 +6,6 @@ import { Screen } from '@/components/Screen';
 import { Wordmark } from '@/components/Wordmark';
 import { makeStyles, spacing, type } from '@/theme';
 
-
 export default function MainMenu() {
   const styles = useStyles();
   const { width } = useWindowDimensions();

@@ -95,12 +95,13 @@ function isConnected(tiles: readonly PlacedTile[]): boolean {
 export function validateGrid(
   tiles: readonly PlacedTile[],
   totalTiles: number,
-  isWord: (word: string) => boolean,
+  isWord: (word: string) => boolean
 ): GridResult {
   const problems: Problem[] = [];
   const runs: CheckedRun[] = findRuns(tiles).map((r) => ({ ...r, valid: isWord(r.word) }));
 
-  if (tiles.length < totalTiles) problems.push({ kind: 'unplaced', count: totalTiles - tiles.length });
+  if (tiles.length < totalTiles)
+    problems.push({ kind: 'unplaced', count: totalTiles - tiles.length });
 
   const inRun = new Set<number>();
   const inLong = new Set<number>();

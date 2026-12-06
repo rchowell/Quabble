@@ -11,7 +11,7 @@ Quabble is a solo word puzzle. The player rolls 12 lettered dice, then arranges 
 There are exactly 12 dice, each with 6 faces. Letters are stored and displayed in **UPPERCASE**.
 
 | Die | Faces    |
-|-----|----------|
+| --- | -------- |
 | 1   | `CMTSCT` |
 | 2   | `GRGLRD` |
 | 3   | `EAEOAO` |
@@ -61,6 +61,7 @@ A "run" is a maximal sequence: it's bounded by empty cells or the grid edge on b
 `.` is an empty cell. All words below are checked against `words.db`.
 
 **Valid.** `CAT` across, `TOE` down:
+
 ```
 C A T
 . . O
@@ -68,6 +69,7 @@ C A T
 ```
 
 **Valid: a tile in both a 2-letter and a 3-letter word.** `CAT` across, `ANT` down. `A` is in both `CAT` and `ANT`:
+
 ```
 C A T
 . N .
@@ -75,18 +77,21 @@ C A T
 ```
 
 **Invalid: a tile only in a 2-letter word.** `CAT` across, `AN` down. `AN` is a valid word and `A` is fine (it's in `CAT`), but `N` is only in `AN`, a 2-letter word:
+
 ```
 C A T
 . N .
 ```
 
 **Invalid: a run that isn't a word.** Row 2 reads `NT` and column 3 reads `TT`, and neither is a word:
+
 ```
 C A T
 . N T
 ```
 
 **Invalid: not connected.** `CAT` and `DOG` are each valid, but they form two separate islands:
+
 ```
 C A T . D O G
 ```

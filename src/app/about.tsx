@@ -61,7 +61,12 @@ const useStyles = makeStyles((c) => ({
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
   },
-  fact: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.md, gap: spacing.md },
+  fact: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.md,
+    gap: spacing.md,
+  },
   factDivider: { borderTopWidth: 1, borderTopColor: c.border },
   factLabel: { ...type.body, color: c.textMuted },
   factValue: { ...type.body, color: c.text, flexShrink: 1, textAlign: 'right' },

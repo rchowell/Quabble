@@ -27,7 +27,11 @@ export function goBackOrHome() {
   else router.replace('/');
 }
 
-export function ScreenHeader({ title, left = { label: '‹ Back', onPress: goBackOrHome }, right }: Props) {
+export function ScreenHeader({
+  title,
+  left = { label: '‹ Back', onPress: goBackOrHome },
+  right,
+}: Props) {
   const styles = useStyles();
   return (
     <View style={styles.header}>
@@ -44,7 +48,13 @@ export function ScreenHeader({ title, left = { label: '‹ Back', onPress: goBac
   );
 }
 
-function HeaderButton({ action, align }: { action?: HeaderAction | null; align: 'left' | 'right' }) {
+function HeaderButton({
+  action,
+  align,
+}: {
+  action?: HeaderAction | null;
+  align: 'left' | 'right';
+}) {
   const styles = useStyles();
   if (!action) return <View style={styles.side} />;
   return (
@@ -53,8 +63,11 @@ function HeaderButton({ action, align }: { action?: HeaderAction | null; align: 
       accessibilityLabel={action.label}
       onPress={action.onPress}
       hitSlop={12}
-      style={({ pressed }) => [styles.side, { alignItems: align === 'left' ? 'flex-start' : 'flex-end' }, pressed && { opacity: 0.6 }]}
-    >
+      style={({ pressed }) => [
+        styles.side,
+        { alignItems: align === 'left' ? 'flex-start' : 'flex-end' },
+        pressed && { opacity: 0.6 },
+      ]}>
       {action.icon === 'menu' ? <MenuIcon /> : <Text style={styles.action}>{action.label}</Text>}
     </Pressable>
   );

@@ -28,11 +28,23 @@ export default function SettingsScreen() {
       <ScreenHeader title="Settings" />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <SettingsSection title="Appearance" hint="System follows your device's light or dark mode.">
-          <SegmentedControl accessibilityLabel="Theme" segments={THEMES} value={s.theme} onChange={s.setTheme} />
+          <SegmentedControl
+            accessibilityLabel="Theme"
+            segments={THEMES}
+            value={s.theme}
+            onChange={s.setTheme}
+          />
         </SettingsSection>
 
-        <SettingsSection title="Accent" hint="Colours the Play button and the tile you've picked up.">
-          <SegmentedControl accessibilityLabel="Accent" segments={ACCENTS} value={s.accent} onChange={s.setAccent} />
+        <SettingsSection
+          title="Accent"
+          hint="Colours the Play button and the tile you've picked up.">
+          <SegmentedControl
+            accessibilityLabel="Accent"
+            segments={ACCENTS}
+            value={s.accent}
+            onChange={s.setAccent}
+          />
         </SettingsSection>
 
         {Platform.OS !== 'web' ? (

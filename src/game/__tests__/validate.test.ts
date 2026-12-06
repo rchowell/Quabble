@@ -12,7 +12,7 @@ function grid(rows: string[]): PlacedTile[] {
   rows.forEach((row, r) =>
     [...row].forEach((letter, c) => {
       if (letter !== '.') tiles.push({ id: tiles.length, letter, row: r, col: c });
-    }),
+    })
   );
   return tiles;
 }
@@ -42,7 +42,9 @@ describe('RULES.md worked examples', () => {
   it("invalid: a run that isn't a word", () => {
     const r = check(['CAT', '.NT']);
     expect(r.solved).toBe(false);
-    const bad = r.problems.filter((p) => p.kind === 'not-a-word').map((p) => p.kind === 'not-a-word' && p.word);
+    const bad = r.problems
+      .filter((p) => p.kind === 'not-a-word')
+      .map((p) => p.kind === 'not-a-word' && p.word);
     expect(bad.sort()).toEqual(['NT', 'TT']);
     expect(r.tileStates[2]).toBe('valid'); // the T in CAT is also in TT, but CAT is a word
     expect(r.tileStates[4]).toBe('invalid'); // only in NT and TT
@@ -80,7 +82,12 @@ describe('validateGrid', () => {
   });
 
   it('marks tiles: valid in a 3+ letter word, invalid in only non-words or 2-letter words, idle when in no run', () => {
-    expect(check(['CAT', '.N.']).tileStates).toEqual({ 0: 'valid', 1: 'valid', 2: 'valid', 3: 'invalid' });
+    expect(check(['CAT', '.N.']).tileStates).toEqual({
+      0: 'valid',
+      1: 'valid',
+      2: 'valid',
+      3: 'invalid',
+    });
     expect(check(['AN']).tileStates).toEqual({ 0: 'invalid', 1: 'invalid' });
     expect(check(['CAT', '.N.', '.T.']).tileStates[1]).toBe('valid'); // in AN and ANT
     expect(check(['C.A']).tileStates).toEqual({ 0: 'idle', 1: 'idle' });

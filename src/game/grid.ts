@@ -67,7 +67,7 @@ export function placeNearestOpen(
   pos: Pos,
   size: number,
   fx = pos.col + 0.5,
-  fy = pos.row + 0.5,
+  fy = pos.row + 0.5
 ): Placements {
   const occupied = occupancy(placements);
   const occupant = occupied.get(posKey(pos));

@@ -41,9 +41,14 @@ const ACCENTS: readonly AccentPreference[] = ['terracotta', 'ink'];
  * A bad stored theme would otherwise break every stylesheet lookup on every launch.
  */
 export function sanitizeSettings(raw: unknown): Settings {
-  const o = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const o =
+    raw !== null && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
   return {
-    theme: THEMES.includes(o.theme as ThemePreference) ? (o.theme as ThemePreference) : DEFAULT_SETTINGS.theme,
+    theme: THEMES.includes(o.theme as ThemePreference)
+      ? (o.theme as ThemePreference)
+      : DEFAULT_SETTINGS.theme,
     accent: ACCENTS.includes(o.accent as AccentPreference)
       ? (o.accent as AccentPreference)
       : DEFAULT_SETTINGS.accent,
@@ -89,7 +94,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setShowDefinitions: (showDefinitions) => setSettings((s) => ({ ...s, showDefinitions })),
       setSwapTiles: (swapTiles) => setSettings((s) => ({ ...s, swapTiles })),
     }),
-    [settings],
+    [settings]
   );
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;

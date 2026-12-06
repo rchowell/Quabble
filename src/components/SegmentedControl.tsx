@@ -22,7 +22,10 @@ export function SegmentedControl<T extends string>({
 }: Props<T>) {
   const styles = useStyles();
   return (
-    <View style={styles.track} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
+    <View
+      style={styles.track}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={accessibilityLabel}>
       {segments.map((s) => {
         const selected = s.value === value;
         return (
@@ -32,8 +35,7 @@ export function SegmentedControl<T extends string>({
             accessibilityState={{ selected }}
             accessibilityLabel={s.label}
             onPress={() => onChange(s.value)}
-            style={[styles.segment, selected && styles.selected]}
-          >
+            style={[styles.segment, selected && styles.selected]}>
             <Text style={[styles.label, selected && styles.selectedLabel]}>{s.label}</Text>
           </Pressable>
         );

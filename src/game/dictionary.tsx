@@ -11,14 +11,19 @@ import { Suspense, useCallback, useMemo, type ReactNode } from 'react';
 const DB_NAME = 'words-v1.db';
 
 /** Opens words.db for its children, showing `fallback` while it's copied and opened. */
-export function DictionaryProvider({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
+export function DictionaryProvider({
+  children,
+  fallback,
+}: {
+  children: ReactNode;
+  fallback: ReactNode;
+}) {
   return (
     <Suspense fallback={fallback}>
       <SQLiteProvider
         databaseName={DB_NAME}
         assetSource={{ assetId: require('@/../assets/data/words.db') }}
-        useSuspense
-      >
+        useSuspense>
         {children}
       </SQLiteProvider>
     </Suspense>
@@ -52,12 +57,12 @@ export function useDictionary(): Dictionary {
       if (!missing.length) return;
       const rows = await db.getAllAsync<{ word: string }>(
         `SELECT word FROM words WHERE word IN (${placeholders(missing.length)})`,
-        missing,
+        missing
       );
       const found = new Set(rows.map((r) => r.word));
       for (const w of missing) known.set(w, found.has(w));
     },
-    [db],
+    [db]
   );
 
   const define = useCallback(
@@ -66,13 +71,18 @@ export function useDictionary(): Dictionary {
       if (!unique.length) return [];
       const rows = await db.getAllAsync<Definition>(
         `SELECT word, definition FROM words WHERE word IN (${placeholders(unique.length)})`,
-        unique,
+        unique
       );
       const byWord = new Map(rows.map((r) => [r.word, r.definition ?? '']));
-      return unique.filter((w) => byWord.has(w)).map((w) => ({ word: w, definition: byWord.get(w)! }));
+      return unique
+        .filter((w) => byWord.has(w))
+        .map((w) => ({ word: w, definition: byWord.get(w)! }));
     },
-    [db],
+    [db]
   );
 
-  return useMemo(() => ({ isWordCached: (w: string) => known.get(w), lookup, define }), [lookup, define]);
+  return useMemo(
+    () => ({ isWordCached: (w: string) => known.get(w), lookup, define }),
+    [lookup, define]
+  );
 }
