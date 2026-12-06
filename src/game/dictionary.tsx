@@ -10,6 +10,13 @@ import { Suspense, useCallback, useMemo, type ReactNode } from 'react';
  */
 const DB_NAME = 'words-v1.db';
 
+/**
+ * One shared object, never an inline literal: SQLiteProvider (in Suspense mode) caches a single
+ * open database and reuses it only while `assetSource` is the same object. A fresh literal per
+ * provider makes two mounted Play screens close and reopen each other's database forever.
+ */
+const WORDS_ASSET = { assetId: require('@/../assets/data/words.db') };
+
 /** Opens words.db for its children, showing `fallback` while it's copied and opened. */
 export function DictionaryProvider({
   children,
@@ -20,10 +27,7 @@ export function DictionaryProvider({
 }) {
   return (
     <Suspense fallback={fallback}>
-      <SQLiteProvider
-        databaseName={DB_NAME}
-        assetSource={{ assetId: require('@/../assets/data/words.db') }}
-        useSuspense>
+      <SQLiteProvider databaseName={DB_NAME} assetSource={WORDS_ASSET} useSuspense>
         {children}
       </SQLiteProvider>
     </Suspense>
