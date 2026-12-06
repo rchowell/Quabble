@@ -5,6 +5,7 @@ import { useDictionary } from '@/game/dictionary';
 import {
   BOARD_SIZE,
   clearAll,
+  clearInvalid,
   emptyPlacements,
   occupancy,
   placeAt,
@@ -141,10 +142,16 @@ export function useGame(boardSize: number, { swapTiles = false }: { swapTiles?: 
     setCheckFailed(false);
   }, []);
 
+  /**
+   * Reset: send back the tiles that aren't part of a valid word; if all are valid (or none are),
+   * send back everything. So a second press clears the board. Until the check for the current
+   * tiles lands, it clears everything rather than trust a stale check.
+   */
   const clearBoard = useCallback(() => {
-    update(clearAll);
+    const states = checked?.tiles === tiles ? checked.result.tileStates : null;
+    update((p) => (states ? clearInvalid(p, states) : clearAll(p)));
     setSelected(null);
-  }, [update]);
+  }, [update, checked, tiles]);
 
   const inBounds = useCallback(
     (p: Pos) => p.row >= 0 && p.col >= 0 && p.row < boardSize && p.col < boardSize,

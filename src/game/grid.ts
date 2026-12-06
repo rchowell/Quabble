@@ -90,3 +90,18 @@ export function returnToTray(placements: Placements, dieId: number): Placements 
 export function clearAll(placements: Placements): Placements {
   return Object.fromEntries(Object.keys(placements).map((id) => [id, null]));
 }
+
+/**
+ * Send back only the tiles not marked `valid` in `states` (tiles in no valid 3+ letter word). If
+ * every tile on the board is valid, or none is, everything goes back (same as `clearAll`).
+ */
+export function clearInvalid(placements: Placements, states: Record<number, string>): Placements {
+  const onBoard = Object.keys(placements)
+    .map(Number)
+    .filter((id) => placements[id]);
+  const invalid = onBoard.filter((id) => states[id] !== 'valid');
+  if (invalid.length === 0 || invalid.length === onBoard.length) return clearAll(placements);
+  const next = { ...placements };
+  for (const id of invalid) next[id] = null;
+  return next;
+}

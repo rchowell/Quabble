@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { rollDice } from '@/game/dice';
-import { clearAll, emptyPlacements, placeAt, placedTiles, placeNearestOpen, returnToTray } from '@/game/grid';
+import { clearAll, clearInvalid, emptyPlacements, placeAt, placedTiles, placeNearestOpen, returnToTray } from '@/game/grid';
 
 const dice = rollDice(() => 0);
 
@@ -76,5 +76,36 @@ describe('grid', () => {
       p = placeNearestOpen(p, 1, { row: 4, col: 4 }, 9);
       expect(p[1]).toEqual({ row: 3, col: 4 }); // tie among neighbours: lowest index
     });
+  });
+});
+
+describe('clearInvalid', () => {
+  const board = () => {
+    let p = emptyPlacements(dice);
+    p = placeAt(p, 0, { row: 0, col: 0 });
+    p = placeAt(p, 1, { row: 0, col: 1 });
+    p = placeAt(p, 2, { row: 5, col: 5 });
+    return p;
+  };
+
+  it('sends back only the tiles that are not valid', () => {
+    const p = clearInvalid(board(), { 0: 'valid', 1: 'valid', 2: 'idle' });
+    expect(p[0]).toEqual({ row: 0, col: 0 });
+    expect(p[1]).toEqual({ row: 0, col: 1 });
+    expect(p[2]).toBeNull();
+  });
+
+  it('treats tiles with no state as invalid', () => {
+    const p = clearInvalid(board(), { 0: 'valid', 1: 'valid' });
+    expect(p[2]).toBeNull();
+    expect(p[0]).not.toBeNull();
+  });
+
+  it('sends everything back when every tile is valid', () => {
+    expect(clearInvalid(board(), { 0: 'valid', 1: 'valid', 2: 'valid' })).toEqual(clearAll(board()));
+  });
+
+  it('sends everything back when no tile is valid', () => {
+    expect(clearInvalid(board(), { 0: 'invalid', 1: 'invalid', 2: 'idle' })).toEqual(clearAll(board()));
   });
 });
