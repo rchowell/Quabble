@@ -4,8 +4,11 @@ import { makeStyles, type, useColors } from '@/theme';
 
 export type TileState = 'idle' | 'valid' | 'invalid';
 
+/** Corner radius of a tile of the given size (board wells match it). */
+export const tileRadius = (size: number) => Math.round(size * 0.22);
+
 /** Opacity of a placed tile that isn't part of any valid word. */
-const DIM = 0.4;
+const DIM = 0.65;
 
 interface Props {
   letter: string;
@@ -28,7 +31,7 @@ export function Tile({ letter, size = 48, state, selected = false, onPress }: Pr
   const box = {
     width: size,
     height: size,
-    borderRadius: Math.round(size * 0.22),
+    borderRadius: tileRadius(size),
     borderBottomWidth: Math.max(2, Math.round(size * 0.06)),
     borderColor: edge,
     opacity: state && state !== 'valid' ? DIM : 1,

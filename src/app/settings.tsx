@@ -38,7 +38,7 @@ export default function SettingsScreen() {
 
         <SettingsSection
           title="Accent"
-          hint="Colours the Play button and the tile you've picked up.">
+          hint="Colours the Play button, the tile you've picked up and the board's grid.">
           <SegmentedControl
             accessibilityLabel="Accent"
             segments={ACCENTS}

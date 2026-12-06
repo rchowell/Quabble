@@ -167,6 +167,15 @@ export function useGame(boardSize: number, { swapTiles = false }: { swapTiles?: 
     setCheckFailed(false);
   }, []);
 
+  /** Start the round over with the same roll: every tile back in the tray, in its first order. */
+  const restart = useCallback(() => {
+    setGame((g) => ({ ...g, placements: emptyPlacements(g.dice), tray: initialTray(g.dice) }));
+    setRollId((n) => n + 1);
+    setSelected(null);
+    setChecked(null);
+    setCheckFailed(false);
+  }, []);
+
   /** Rearrange the tiles in the tray at random. */
   const shuffleTray = useCallback(() => {
     setGame((g) => ({ ...g, tray: shuffled(g.tray) }));
@@ -306,6 +315,7 @@ export function useGame(boardSize: number, { swapTiles = false }: { swapTiles?: 
     retryCheck,
     words,
     newRoll,
+    restart,
     clearBoard,
     shuffleTray,
     pressTrayTile,

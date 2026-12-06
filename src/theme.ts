@@ -47,10 +47,11 @@ export interface ThemeColors {
   /** Feedback for valid / invalid examples. */
   valid: string;
   invalid: string;
-  /** The play board's background. */
-  board: string;
-  /** Faint marker on an empty board cell (a translucent tint of `board`). */
-  boardMark: string;
+  /**
+   * An empty board cell's well (there is no board slab, so the wells alone draw the grid). Set per
+   * accent, so the grid suits each palette.
+   */
+  gridWell: string;
 }
 
 /** Linen day: pale linen ground, white raised surfaces, deeper ink tones for text contrast. */
@@ -69,9 +70,8 @@ export const lightColors: ThemeColors = {
   tileEdge: palette.value[3].bg,
   valid: palette.state.hit.bg,
   invalid: '#B0544A',
-  board: '#ECE7DF',
-  // Warm brown at 7%: a barely-there darker tint of the board.
-  boardMark: '#5A453212',
+  // Terracotta's grid (see `accents`).
+  gridWell: '#F1E8DC',
 };
 
 /** Linen night: warm near-black ground, lifted terracotta accent. */
@@ -90,30 +90,43 @@ export const darkColors: ThemeColors = {
   tileEdge: palette.value[3].bg,
   valid: '#72A37A',
   invalid: '#C47457',
-  // A step lighter than the other dark surfaces, so the board stands off the background.
-  board: '#2F2C29',
-  // Warm linen at 6%: a barely-there lighter tint of the board.
-  boardMark: '#EFE6DA0F',
+  // Terracotta's grid (see `accents`).
+  gridWell: '#26201B',
 };
 
 export type Scheme = 'light' | 'dark';
 
+type AccentColors = Pick<ThemeColors, 'accent' | 'onAccent' | 'gridWell'>;
+
 /**
- * Accent choices (the Accent setting). Each swaps only `accent` and `onAccent`; the rest of the
- * scheme's palette is shared. Terracotta is the default; Ink uses the text colour, so the tiles
- * carry all the colour.
+ * Accent choices (the Accent setting). Each swaps the accent and the board grid's colours; the
+ * rest of the scheme's palette is shared. Terracotta is the default, with a warm linen grid; Ink
+ * uses the text colour, so the tiles carry all the colour, over a neutral warm-grey grid.
  */
-export const accents: Record<
-  AccentPreference,
-  Record<Scheme, Pick<ThemeColors, 'accent' | 'onAccent'>>
-> = {
+export const accents: Record<AccentPreference, Record<Scheme, AccentColors>> = {
   terracotta: {
-    light: { accent: lightColors.accent, onAccent: lightColors.onAccent },
-    dark: { accent: darkColors.accent, onAccent: darkColors.onAccent },
+    light: {
+      accent: lightColors.accent,
+      onAccent: lightColors.onAccent,
+      gridWell: lightColors.gridWell,
+    },
+    dark: {
+      accent: darkColors.accent,
+      onAccent: darkColors.onAccent,
+      gridWell: darkColors.gridWell,
+    },
   },
   ink: {
-    light: { accent: palette.day.ink, onAccent: palette.day.bg },
-    dark: { accent: palette.night.ink, onAccent: palette.night.bg },
+    light: {
+      accent: palette.day.ink,
+      onAccent: palette.day.bg,
+      gridWell: '#EEEBE5',
+    },
+    dark: {
+      accent: palette.night.ink,
+      onAccent: palette.night.bg,
+      gridWell: '#23211E',
+    },
   },
 };
 
