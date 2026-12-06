@@ -6,12 +6,12 @@ import {
   Pressable,
   ScrollView,
   Text,
-  useWindowDimensions,
   View,
+  type LayoutChangeEvent,
 } from 'react-native';
 
 import { Board, cellSizeFor, tileSizeFor } from '@/components/Board';
-import { DiceTray } from '@/components/DiceTray';
+import { DiceTray, TRAY_TILE } from '@/components/DiceTray';
 import { DragLayer } from '@/components/DragLayer';
 import { MenuButton } from '@/components/MenuButton';
 import { Overlay } from '@/components/Overlay';
@@ -24,7 +24,8 @@ import { useHaptics } from '@/hooks/useHaptics';
 import { useSettings } from '@/state/SettingsContext';
 import { makeStyles, radius, spacing, type, useColors } from '@/theme';
 
-const MAX_BOARD = 380;
+/** Space between the board and the tray. */
+const TRAY_GAP = spacing.sm;
 
 /** Play screen: opens the word list, then runs the round. */
 export default function PlayScreen() {
@@ -80,17 +81,30 @@ function PlayGame() {
   const colors = useColors();
   const haptics = useHaptics();
   const { showDefinitions, swapTiles } = useSettings();
-  const { width: windowWidth } = useWindowDimensions();
-  const boardWidth = Math.min(windowWidth - spacing.lg * 2, MAX_BOARD);
+  // The board is the largest square that fits above the tray, in the space between the header
+  // and the Reset button. The board and tray are centred together in that space.
+  const [area, setArea] = useState({ width: 0, height: 0 });
+  const [trayHeight, setTrayHeight] = useState(0);
+  const onPlayAreaLayout = useCallback((e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setArea({ width, height });
+  }, []);
+  const onTrayLayout = useCallback((e: LayoutChangeEvent) => {
+    setTrayHeight(e.nativeEvent.layout.height);
+  }, []);
+  const measured = area.width > 0 && trayHeight > 0;
+  const boardWidth = measured
+    ? Math.floor(Math.min(area.width, area.height - trayHeight - TRAY_GAP))
+    : 0;
 
   const game = useGame(BOARD_SIZE, { swapTiles });
-  const { solved, words, define, newRoll: resetRound, clearBoard: clearTiles } = game;
+  const { solved, words, define, newRoll: resetRound, clearBoard: clearTiles, shuffleTray } = game;
   const [menuOpen, setMenuOpen] = useState(false);
   const [definitions, setDefinitions] = useState<Definition[] | null>(null);
 
   const placedIds = useMemo(
     () => new Set(game.dice.filter((d) => game.placements[d.id]).map((d) => d.id)),
-    [game.dice, game.placements],
+    [game.dice, game.placements]
   );
 
   // Celebrate the solve and fetch the words' definitions for the Solved card.
@@ -114,8 +128,12 @@ function PlayGame() {
     haptics.select();
   }, [resetRound, haptics]);
 
-  const clearBoard = () => {
-    clearTiles();
+  // Reset sends invalid tiles back to the tray (all tiles if none are invalid); with all tiles
+  // already there, it shuffles the tray.
+  const allInTray = placedIds.size === 0;
+  const resetOrShuffle = () => {
+    if (allInTray) shuffleTray();
+    else clearTiles();
     haptics.select();
   };
 
@@ -133,55 +151,63 @@ function PlayGame() {
         return true;
       });
       return () => sub.remove();
-    }, [solved]),
+    }, [solved])
   );
 
   return (
     <View style={styles.root}>
       <DragLayer
         boardSize={BOARD_SIZE}
-        ghostSize={cellSizeFor(boardWidth)}
+        ghostSize={Math.max(cellSizeFor(boardWidth), TRAY_TILE)}
         boardTileSize={tileSizeFor(boardWidth)}
         onDrop={game.drop}
         blocked={swapTiles ? null : game.blocked}
-        onDragStart={haptics.select}
-      >
-        <Screen>
+        trayBlocked={swapTiles ? null : game.trayBlocked}
+        onDragStart={haptics.select}>
+        <Screen style={styles.screen}>
           {/* Title left empty: space reserved for future header content. */}
-          <ScreenHeader
-            title={null}
-            left={{ label: 'Menu', icon: 'menu', onPress: () => setMenuOpen(true) }}
-            right={null}
-          />
-
-          <View style={styles.playArea}>
-            <Board game={game} width={boardWidth} />
-            {game.checkFailed ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Couldn't check your words. Tap to try again."
-                onPress={game.retryCheck}
-                style={styles.banner}
-              >
-                <Text style={styles.bannerText}>Couldn’t check your words. Tap to try again.</Text>
-              </Pressable>
-            ) : null}
-            <DiceTray
-              dice={game.dice}
-              rollId={game.rollId}
-              placedIds={placedIds}
-              selectedId={game.selected}
-              onTilePress={(d) => game.pressTrayTile(d.id)}
-              onTrayPress={game.pressTray}
+          <View style={styles.header}>
+            <ScreenHeader
+              title={null}
+              left={{ label: 'Menu', icon: 'menu', onPress: () => setMenuOpen(true) }}
+              right={null}
             />
+          </View>
+
+          <View style={styles.playArea} onLayout={onPlayAreaLayout}>
+            <View>
+              {boardWidth > 0 ? <Board game={game} width={boardWidth} /> : null}
+              {/* Floats over the board's bottom edge so showing it doesn't resize the board. */}
+              {game.checkFailed ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Couldn't check your words. Tap to try again."
+                  onPress={game.retryCheck}
+                  style={styles.banner}>
+                  <Text style={styles.bannerText}>
+                    Couldn’t check your words. Tap to try again.
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <View onLayout={onTrayLayout}>
+              <DiceTray
+                dice={game.dice}
+                tray={game.tray}
+                rollId={game.rollId}
+                selectedId={game.selected}
+                onTilePress={(d) => game.pressTrayTile(d.id)}
+                onSlotPress={game.pressTraySlot}
+                onTrayPress={game.pressTray}
+              />
+            </View>
           </View>
 
           {/* Kept apart from the tray at the bottom of the screen so it isn't hit by accident. */}
           <MenuButton
-            label="Reset"
+            label={allInTray ? 'Shuffle' : 'Reset'}
             variant="ghost"
-            onPress={clearBoard}
-            disabled={placedIds.size === 0}
+            onPress={resetOrShuffle}
             style={styles.clear}
           />
         </Screen>
@@ -199,8 +225,7 @@ function PlayGame() {
         visible={solved}
         title="Solved!"
         titleColor={colors.valid}
-        subtitle="Every letter, one grid."
-      >
+        subtitle="Every letter, one grid.">
         {showDefinitions ? (
           <View style={styles.words}>
             <Text style={styles.wordsTitle}>YOUR WORDS</Text>
@@ -223,12 +248,21 @@ function PlayGame() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.bg },
-  playArea: { flex: 1, justifyContent: 'center', gap: spacing.lg },
+  /**
+   * Narrower side padding than other screens, so the board can use more of the width, and no
+   * bottom padding, so Reset sits at the bottom (the safe area still clears the home indicator).
+   */
+  screen: { paddingHorizontal: spacing.sm, paddingBottom: 0 },
+  /** Puts the header back at the usual 24pt from the screen edge. */
+  header: { paddingHorizontal: spacing.lg - spacing.sm },
+  playArea: { flex: 1, justifyContent: 'center', gap: TRAY_GAP },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   center: { textAlign: 'center' },
   clear: { alignSelf: 'center', minHeight: 44 },
   errorTitle: { ...type.heading, color: c.text },
   banner: {
+    position: 'absolute',
+    bottom: spacing.sm,
     alignSelf: 'center',
     backgroundColor: c.surface,
     borderRadius: radius.sm,

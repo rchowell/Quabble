@@ -6,8 +6,10 @@ import { BOARD_SIZE, posKey, type Pos } from '@/game/grid';
 import type { Game } from '@/game/useGame';
 import { makeStyles, radius, useColors } from '@/theme';
 
-/** Inset between a cell's edge and its tile. */
-const INSET = 2;
+/** Inset between a cell's edge and its tile: a hairline gap keeps neighbouring dice distinct. */
+const INSET = 1;
+/** Size of an empty cell's marker, as a fraction of the cell. */
+const MARKER = 0.4;
 export const BOARD_PADDING = 4;
 
 /** Width of one board cell for a board of the given outer width. */
@@ -29,6 +31,11 @@ export function Board({ game, width }: Props) {
   const { hover, setBoardView } = useDrag();
   const cell = cellSizeFor(width);
   const tileSize = tileSizeFor(width);
+  const marker = Math.round(cell * MARKER);
+  /** What an empty cell shows; also drawn in place of a tile while it is picked up. */
+  const emptyMarker = (
+    <View style={[styles.empty, { width: marker, height: marker, borderRadius: marker * 0.3 }]} />
+  );
   const diceById = new Map(game.dice.map((d) => [d.id, d]));
 
   const hoverStyle = useAnimatedStyle(() => {
@@ -69,9 +76,8 @@ export function Board({ game, width }: Props) {
                     accessibilityRole="button"
                     accessibilityLabel={`${where}, empty`}
                     onPress={() => game.pressCell(pos)}
-                    style={[styles.cell, { width: cell, height: cell }]}
-                  >
-                    <View style={[styles.empty, game.selected !== null && styles.emptyTarget]} />
+                    style={[styles.cell, { width: cell, height: cell }]}>
+                    {emptyMarker}
                   </Pressable>
                 );
               }
@@ -86,6 +92,7 @@ export function Board({ game, width }: Props) {
                     selected={game.selected === id}
                     onTap={() => game.pressCell(pos)}
                     accessibilityLabel={`${where}, tile ${die.letter}`}
+                    placeholder={emptyMarker}
                   />
                 </View>
               );
@@ -101,13 +108,12 @@ const useStyles = makeStyles((c) => ({
   board: {
     alignSelf: 'center',
     borderRadius: radius.md,
-    backgroundColor: c.surface,
+    backgroundColor: c.board,
     padding: BOARD_PADDING,
   },
   grid: { flex: 1 },
   row: { flexDirection: 'row' },
   cell: { padding: INSET, alignItems: 'center', justifyContent: 'center' },
-  empty: { flex: 1, alignSelf: 'stretch', borderRadius: 6, backgroundColor: c.bg, opacity: 0.55 },
-  emptyTarget: { opacity: 0.85 },
+  empty: { backgroundColor: c.boardMark },
   hover: { position: 'absolute', left: 0, top: 0, borderWidth: 2, borderRadius: 8 },
 }));

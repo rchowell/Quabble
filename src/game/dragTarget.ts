@@ -28,7 +28,13 @@ function toCellY(rect: Rect, size: number, y: number): number {
  * clearly off the board. `current` is the cell targeted last frame: it is kept while the point stays
  * within it plus a small margin (hysteresis). Points just outside the board snap to the edge cell.
  */
-export function targetCell(rect: Rect, size: number, x: number, y: number, current: number): number {
+export function targetCell(
+  rect: Rect,
+  size: number,
+  x: number,
+  y: number,
+  current: number
+): number {
   'worklet';
   if (rect.width <= 0 || rect.height <= 0) return -1;
   const fx = toCellX(rect, size, x);
@@ -60,7 +66,12 @@ function dist2(size: number, cell: number, fx: number, fy: number): number {
  * The open cell (`blocked[cell]` false) whose centre is nearest (fx, fy), a position in cell
  * units. Ties go to the lowest index. -1 if every cell is blocked.
  */
-export function nearestOpenCell(blocked: readonly boolean[], size: number, fx: number, fy: number): number {
+export function nearestOpenCell(
+  blocked: readonly boolean[],
+  size: number,
+  fx: number,
+  fy: number
+): number {
   'worklet';
   let best = -1;
   let bestD = Infinity;
@@ -89,7 +100,7 @@ export function targetOpenCell(
   y: number,
   current: number,
   blocked: readonly boolean[] | null,
-  originCell: number,
+  originCell: number
 ): number {
   'worklet';
   const cell = targetCell(rect, size, x, y, current);
@@ -103,6 +114,54 @@ export function targetOpenCell(
   if (current >= 0 && current < size * size && current !== best && !open[current]) {
     const margin = Math.sqrt(dist2(size, best, fx, fy)) + STICK;
     if (dist2(size, current, fx, fy) <= margin * margin) return current;
+  }
+  return best;
+}
+
+/**
+ * The tray slot a dragged tile centred at (x, y) would land in: the index of the rect whose
+ * centre is nearest, among rects the point lies within (each grown by `margin` on every side).
+ * -1 if the point is over none of them.
+ */
+export function nearestSlot(rects: readonly Rect[], x: number, y: number, margin: number): number {
+  'worklet';
+  let best = -1;
+  let bestD = Infinity;
+  for (let i = 0; i < rects.length; i++) {
+    const r = rects[i];
+    if (r.width <= 0 || r.height <= 0) continue;
+    if (x < r.x - margin || x > r.x + r.width + margin) continue;
+    if (y < r.y - margin || y > r.y + r.height + margin) continue;
+    const dx = r.x + r.width / 2 - x;
+    const dy = r.y + r.height / 2 - y;
+    const d = dx * dx + dy * dy;
+    if (d < bestD) {
+      best = i;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * The open slot (`blocked[i]` false) nearest slot `target` in a row-major grid `cols` wide,
+ * by distance between slot positions. Ties go to the lowest index. -1 if every slot is blocked.
+ */
+export function nearestOpenSlot(blocked: readonly boolean[], cols: number, target: number): number {
+  'worklet';
+  const tr = Math.floor(target / cols);
+  const tc = target % cols;
+  let best = -1;
+  let bestD = Infinity;
+  for (let i = 0; i < blocked.length; i++) {
+    if (blocked[i]) continue;
+    const dr = Math.floor(i / cols) - tr;
+    const dc = (i % cols) - tc;
+    const d = dr * dr + dc * dc;
+    if (d < bestD) {
+      best = i;
+      bestD = d;
+    }
   }
   return best;
 }

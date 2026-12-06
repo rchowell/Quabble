@@ -29,12 +29,12 @@ export function Tile({ letter, size = 48, state, selected = false, onPress }: Pr
     width: size,
     height: size,
     borderRadius: Math.round(size * 0.22),
-    borderBottomWidth: Math.max(2, Math.round(size * 0.08)),
+    borderBottomWidth: Math.max(2, Math.round(size * 0.06)),
     borderColor: edge,
     opacity: state && state !== 'valid' ? DIM : 1,
   };
   const label = (
-    <Text style={[styles.letter, { fontSize: Math.round(size * 0.52) }]} allowFontScaling={false}>
+    <Text style={[styles.letter, { fontSize: Math.round(size * 0.6) }]} allowFontScaling={false}>
       {letter}
     </Text>
   );
@@ -44,8 +44,7 @@ export function Tile({ letter, size = 48, state, selected = false, onPress }: Pr
       <View
         accessible
         accessibilityLabel={`Tile ${letter}`}
-        style={[styles.tile, box, selected && styles.selected]}
-      >
+        style={[styles.tile, box, selected && styles.selected]}>
         {label}
       </View>
     );
@@ -56,8 +55,12 @@ export function Tile({ letter, size = 48, state, selected = false, onPress }: Pr
       accessibilityLabel={`Tile ${letter}`}
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={({ pressed }) => [styles.tile, box, selected && styles.selected, pressed && styles.pressed]}
-    >
+      style={({ pressed }) => [
+        styles.tile,
+        box,
+        selected && styles.selected,
+        pressed && styles.pressed,
+      ]}>
       {label}
     </Pressable>
   );

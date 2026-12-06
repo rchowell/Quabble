@@ -47,6 +47,10 @@ export interface ThemeColors {
   /** Feedback for valid / invalid examples. */
   valid: string;
   invalid: string;
+  /** The play board's background. */
+  board: string;
+  /** Faint marker on an empty board cell (a translucent tint of `board`). */
+  boardMark: string;
 }
 
 /** Linen day: pale linen ground, white raised surfaces, deeper ink tones for text contrast. */
@@ -65,6 +69,9 @@ export const lightColors: ThemeColors = {
   tileEdge: palette.value[3].bg,
   valid: palette.state.hit.bg,
   invalid: '#B0544A',
+  board: '#ECE7DF',
+  // Warm brown at 7%: a barely-there darker tint of the board.
+  boardMark: '#5A453212',
 };
 
 /** Linen night: warm near-black ground, lifted terracotta accent. */
@@ -83,6 +90,10 @@ export const darkColors: ThemeColors = {
   tileEdge: palette.value[3].bg,
   valid: '#72A37A',
   invalid: '#C47457',
+  // A step lighter than the other dark surfaces, so the board stands off the background.
+  board: '#2F2C29',
+  // Warm linen at 6%: a barely-there lighter tint of the board.
+  boardMark: '#EFE6DA0F',
 };
 
 export type Scheme = 'light' | 'dark';
@@ -92,7 +103,10 @@ export type Scheme = 'light' | 'dark';
  * scheme's palette is shared. Terracotta is the default; Ink uses the text colour, so the tiles
  * carry all the colour.
  */
-export const accents: Record<AccentPreference, Record<Scheme, Pick<ThemeColors, 'accent' | 'onAccent'>>> = {
+export const accents: Record<
+  AccentPreference,
+  Record<Scheme, Pick<ThemeColors, 'accent' | 'onAccent'>>
+> = {
   terracotta: {
     light: { accent: lightColors.accent, onAccent: lightColors.onAccent },
     dark: { accent: darkColors.accent, onAccent: darkColors.onAccent },
@@ -115,7 +129,7 @@ type ThemeKey = `${Scheme}-${AccentPreference}`;
 
 /** Every scheme × accent colour set, built once. */
 const themes = Object.fromEntries(
-  SCHEMES.flatMap((scheme) => ACCENT_NAMES.map((a) => [`${scheme}-${a}`, colorsFor(scheme, a)])),
+  SCHEMES.flatMap((scheme) => ACCENT_NAMES.map((a) => [`${scheme}-${a}`, colorsFor(scheme, a)]))
 ) as Record<ThemeKey, ThemeColors>;
 
 /** The active colour scheme: the Theme setting, or the system scheme when set to System. */
@@ -145,7 +159,7 @@ type NamedStyles = Parameters<typeof StyleSheet.create>[0];
  */
 export function makeStyles<S extends NamedStyles>(factory: (c: ThemeColors) => S & NamedStyles) {
   const sheets = Object.fromEntries(
-    (Object.keys(themes) as ThemeKey[]).map((k) => [k, StyleSheet.create(factory(themes[k]))]),
+    (Object.keys(themes) as ThemeKey[]).map((k) => [k, StyleSheet.create(factory(themes[k]))])
   ) as Record<ThemeKey, ReturnType<typeof StyleSheet.create<S & NamedStyles>>>;
   return function useStyles() {
     return sheets[useThemeKey()];

@@ -1,82 +1,115 @@
-import { useEffect, useState } from "react";
-import { Animated, Platform, Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useState } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 
-import { DraggableTile, useDrag } from "@/components/DragLayer";
-import type { RolledDie } from "@/game/dice";
-import { makeStyles, radius, spacing } from "@/theme";
+import { DraggableTile, useDrag } from '@/components/DragLayer';
+import type { RolledDie } from '@/game/dice';
+import { TRAY_COLS, type Tray } from '@/game/tray';
+import { makeStyles, radius, spacing, useColors } from '@/theme';
 
 interface Props {
   dice: readonly RolledDie[];
+  /** What each fixed slot holds: a die id, or null for an empty slot (see `tray.ts`). */
+  tray: Tray;
   /** Changes on every roll; restarts the pop-in animation. */
   rollId: number;
-  /** Ids of dice that are on the board: they leave an empty slot here. */
-  placedIds: ReadonlySet<number>;
   selectedId: number | null;
   tileSize?: number;
   onTilePress: (die: RolledDie) => void;
+  /** Tap on an empty slot: move the selected tile into it. */
+  onSlotPress: (slot: number) => void;
   /** Tap on the tray itself (not a tile): used to send a selected board tile back. */
   onTrayPress: () => void;
 }
 
+/** Default size of a tray tile. */
+export const TRAY_TILE = 46;
 const STAGGER_MS = 35;
 
-/** The rolled dice, 6 per row, popping in one after another on each roll. */
+/**
+ * The tray: fixed slots, 6 per row, that never move. Each holds a tile or is empty; any tile can
+ * go in any slot. Tiles pop in one after another on each roll.
+ */
 export function DiceTray({
   dice,
+  tray,
   rollId,
-  placedIds,
   selectedId,
-  tileSize = 46,
+  tileSize = TRAY_TILE,
   onTilePress,
+  onSlotPress,
   onTrayPress,
 }: Props) {
   const styles = useStyles();
   const { registerSlot } = useDrag();
-  const inTray = dice.filter((d) => !placedIds.has(d.id));
+  const diceById = new Map(dice.map((d) => [d.id, d]));
+  /** An empty slot's look; also drawn in place of a tile while it is picked up. */
+  const emptySlot = [styles.slot, { width: tileSize, height: tileSize }];
+  const letters = tray.flatMap((id) => (id === null ? [] : (diceById.get(id)?.letter ?? [])));
   return (
     <View
       style={[
         styles.tray,
-        { maxWidth: 6 * tileSize + 5 * spacing.sm + 2 * spacing.sm },
+        {
+          maxWidth: TRAY_COLS * tileSize + (TRAY_COLS - 1) * spacing.sm + 2 * spacing.sm,
+        },
       ]}
-      accessibilityLabel={`Tray: ${inTray.map((d) => d.letter).join(" ") || "empty"}`}
-    >
+      accessibilityLabel={`Tray: ${letters.join(' ') || 'empty'}`}>
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={onTrayPress}
         accessibilityRole="button"
         accessibilityLabel="Tray. Tap to return the selected tile"
       />
-      {dice.map((d, i) => (
-        <PopIn key={`${rollId}-${d.id}`} delay={i * STAGGER_MS}>
-          <View ref={(v) => registerSlot(d.id, v)} collapsable={false}>
-            {placedIds.has(d.id) ? (
-              <View
-                pointerEvents="none"
-                style={[styles.slot, { width: tileSize, height: tileSize }]}
-              />
-            ) : (
-              <DraggableTile
-                die={d}
-                size={tileSize}
-                selected={selectedId === d.id}
-                onTap={() => onTilePress(d)}
-              />
-            )}
-          </View>
-        </PopIn>
-      ))}
+      {tray.map((id, slot) => {
+        const d = id === null ? undefined : diceById.get(id);
+        return (
+          <PopIn key={`${rollId}-${slot}`} delay={slot * STAGGER_MS}>
+            <View ref={(v) => registerSlot(slot, v)} collapsable={false}>
+              {d ? (
+                <DraggableTile
+                  key={d.id}
+                  die={d}
+                  size={tileSize}
+                  slot={slot}
+                  selected={selectedId === d.id}
+                  onTap={() => onTilePress(d)}
+                  placeholder={<View style={emptySlot} />}
+                />
+              ) : (
+                <Pressable
+                  onPress={() => onSlotPress(slot)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Empty tray slot"
+                  style={emptySlot}
+                />
+              )}
+              <SlotHighlight slot={slot} />
+            </View>
+          </PopIn>
+        );
+      })}
     </View>
   );
 }
 
-function PopIn({
-  delay,
-  children,
-}: {
-  delay: number;
-  children: React.ReactNode;
-}) {
+/** A ring over the slot a dragged tile would drop into. */
+function SlotHighlight({ slot }: { slot: number }) {
+  const styles = useStyles();
+  const colors = useColors();
+  const { trayHover } = useDrag();
+  const style = useAnimatedStyle(() => ({
+    opacity: trayHover.get() === slot ? 1 : 0,
+  }));
+  return (
+    <Reanimated.View
+      pointerEvents="none"
+      style={[styles.highlight, { borderColor: colors.accent }, style]}
+    />
+  );
+}
+
+function PopIn({ delay, children }: { delay: number; children: React.ReactNode }) {
   const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.spring(anim, {
@@ -84,7 +117,7 @@ function PopIn({
       delay,
       friction: 5,
       tension: 140,
-      useNativeDriver: Platform.OS !== "web",
+      useNativeDriver: Platform.OS !== 'web',
     }).start();
   }, [anim, delay]);
   return (
@@ -96,17 +129,27 @@ function PopIn({
 
 const useStyles = makeStyles((c) => ({
   tray: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
     gap: spacing.sm,
     padding: spacing.sm,
-    alignSelf: "center",
+    alignSelf: 'center',
   },
   slot: {
     borderRadius: radius.sm,
     borderWidth: 1.5,
-    borderStyle: "dashed",
+    borderStyle: 'dashed',
     borderColor: c.border,
+  },
+  highlight: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    margin: -3,
+    borderWidth: 2,
+    borderRadius: radius.sm + 3,
   },
 }));

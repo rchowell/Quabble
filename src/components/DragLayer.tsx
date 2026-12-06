@@ -27,15 +27,16 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { Tile, type TileState } from '@/components/Tile';
 import type { RolledDie } from '@/game/dice';
-import { targetOpenCell, type Rect } from '@/game/dragTarget';
+import { nearestOpenSlot, nearestSlot, targetOpenCell, type Rect } from '@/game/dragTarget';
 import type { Pos } from '@/game/grid';
+import { TRAY_COLS } from '@/game/tray';
 
 const NO_RECT: Rect = { x: 0, y: 0, width: 0, height: 0 };
 
-/** The ghost floats this many ghost-heights above the finger, so the thumb doesn't hide it. */
-const LIFT_RATIO = 0.9;
+/** The ghost floats this many ghost-heights above the finger. 0: centred under the finger. */
+const LIFT_RATIO = 0;
 /** Scale of the ghost while in the air. */
-const AIR_SCALE = 1.15;
+const AIR_SCALE = 1.25;
 const PICKUP = { duration: 100, easing: Easing.out(Easing.quad) };
 const SETTLE = { duration: 150, easing: Easing.out(Easing.cubic) };
 
@@ -48,15 +49,23 @@ interface DragValue {
   settling: boolean;
   /** Board cell the ghost would land on (row * size + col), or -1. Drives the drop highlight. */
   hover: SharedValue<number>;
+  /** Tray slot the ghost would land in when off the board, or -1. Drives the slot highlight. */
+  trayHover: SharedValue<number>;
   boardSize: number;
   ghostSize: number;
   /** Board.tsx registers its grid view here so drops can be mapped to cells. */
   setBoardView: (v: ViewRef | null) => void;
-  /** DiceTray registers each die's slot so a tile returned to the tray can fly home. */
-  registerSlot: (id: number, v: ViewRef | null) => void;
-  beginDrag: (die: RolledDie, origin: Pos | null) => void;
-  endDrag: (id: number, cell: number, canceled: boolean) => void;
+  /** DiceTray registers each fixed tray slot (by index) so drops can be mapped to slots. */
+  registerSlot: (slot: number, v: ViewRef | null) => void;
+  /** `origin` is the board cell the tile came from, or null; `originSlot` its tray slot, or -1. */
+  beginDrag: (die: RolledDie, origin: Pos | null, originSlot: number) => void;
+  /** `slot` is the tray slot the tile was dropped on, or -1. */
+  endDrag: (id: number, cell: number, slot: number, canceled: boolean) => void;
   boardRect: SharedValue<Rect>;
+  /** Window rects of the tray slots, by slot index, measured at pickup. */
+  slotRects: SharedValue<Rect[]>;
+  /** Filled tray slots to steer drops away from, or null when tiles swap. */
+  trayBlocked: SharedValue<boolean[] | null>;
   /** Occupied cells to steer drops away from, or null when tiles swap (see `targetOpenCell`). */
   blocked: SharedValue<boolean[] | null>;
   /** Id of the die that owns the ghost (UI thread), or -1. Only one drag (or settle) at a time. */
@@ -82,13 +91,18 @@ interface Props {
   ghostSize: number;
   /** Size of a tile sitting on the board: the ghost shrinks to it when it lands there. */
   boardTileSize: number;
-  /** A drop: a cell on the board, or null for anywhere else (back to the tray). */
-  onDrop: (id: number, pos: Pos | null) => void;
+  /**
+   * A drop: a cell on the board, or null for the tray, into tray slot `slot` (-1: no particular
+   * slot). Returns the tray slot the tile landed in, so the ghost can fly there.
+   */
+  onDrop: (id: number, pos: Pos | null, slot: number) => number;
   /**
    * Occupied cells (row * size + col), or null to let a drop land on another tile (they swap).
    * When set, a drop over another tile targets the nearest open cell instead.
    */
   blocked: boolean[] | null;
+  /** Filled tray slots, or null to let a drop land on another tray tile (they swap). */
+  trayBlocked: boolean[] | null;
   /** A tile was picked up. */
   onDragStart?: (id: number) => void;
   /** The finger let go (dropped or canceled); the ghost may still be settling. */
@@ -110,6 +124,7 @@ export function DragLayer({
   boardTileSize,
   onDrop,
   blocked,
+  trayBlocked,
   onDragStart,
   onDragEnd,
   children,
@@ -118,6 +133,7 @@ export function DragLayer({
   const boardRef = useRef<ViewRef | null>(null);
   const slots = useRef(new Map<number, ViewRef>());
   const origin = useRef<Pos | null>(null);
+  const originSlot = useRef(-1);
   const [ghost, setGhost] = useState<RolledDie | null>(null);
   const [settling, setSettling] = useState(false);
 
@@ -128,6 +144,13 @@ export function DragLayer({
   const lift = useSharedValue(0);
   const scale = useSharedValue(1);
   const hover = useSharedValue(-1);
+  const trayHover = useSharedValue(-1);
+  const slotRects = useSharedValue<Rect[]>([]);
+  const trayBlockedSlots = useSharedValue<boolean[] | null>(trayBlocked);
+
+  useEffect(() => {
+    trayBlockedSlots.set(trayBlocked);
+  }, [trayBlocked, trayBlockedSlots]);
   const activeId = useSharedValue(-1);
   const blockedCells = useSharedValue<boolean[] | null>(blocked);
 
@@ -149,23 +172,41 @@ export function DragLayer({
       boardRef.current = v;
       measure();
     },
-    [measure],
+    [measure]
   );
 
-  const registerSlot = useCallback((id: number, v: ViewRef | null) => {
-    if (v) slots.current.set(id, v);
-    else slots.current.delete(id);
+  const registerSlot = useCallback((slot: number, v: ViewRef | null) => {
+    if (v) slots.current.set(slot, v);
+    else slots.current.delete(slot);
   }, []);
 
+  /**
+   * Measure every tray slot (the tray can shift with layout, so do it at each pickup). `rects` stays
+   * private: a value handed to a shared value is frozen, so each update hands over a fresh copy.
+   */
+  const measureSlots = useCallback(() => {
+    const count = Math.max(-1, ...slots.current.keys()) + 1;
+    const rects: Rect[] = Array.from({ length: count }, () => NO_RECT);
+    slotRects.set([...rects]);
+    for (const [slot, v] of slots.current) {
+      v.measureInWindow((x, y, width, height) => {
+        rects[slot] = { x, y, width, height };
+        slotRects.set([...rects]);
+      });
+    }
+  }, [slotRects]);
+
   const beginDrag = useCallback(
-    (die: RolledDie, from: Pos | null) => {
+    (die: RolledDie, from: Pos | null, fromSlot: number) => {
       measure();
+      measureSlots();
       origin.current = from;
+      originSlot.current = fromSlot;
       setSettling(false);
       setGhost(die);
       onDragStart?.(die.id);
     },
-    [measure, onDragStart],
+    [measure, measureSlots, onDragStart]
   );
 
   const finish = useCallback(() => {
@@ -184,21 +225,25 @@ export function DragLayer({
         withTiming(size / ghostSize, SETTLE, () => {
           'worklet';
           scheduleOnRN(finish);
-        }),
+        })
       );
     },
-    [fingerX, fingerY, lift, scale, ghostSize, finish],
+    [fingerX, fingerY, lift, scale, ghostSize, finish]
   );
 
   const endDrag = useCallback(
-    (id: number, cell: number, canceled: boolean) => {
+    (id: number, cell: number, slot: number, canceled: boolean) => {
       onDragEnd?.();
       let dest: Pos | null;
+      let landed = originSlot.current;
       if (canceled) {
         dest = origin.current;
+      } else if (cell >= 0) {
+        dest = { row: Math.floor(cell / boardSize), col: cell % boardSize };
+        onDrop(id, dest, -1);
       } else {
-        dest = cell >= 0 ? { row: Math.floor(cell / boardSize), col: cell % boardSize } : null;
-        onDrop(id, dest);
+        dest = null;
+        landed = onDrop(id, null, slot);
       }
       setSettling(true);
 
@@ -209,14 +254,14 @@ export function DragLayer({
         flyTo(r.x + (dest.col + 0.5) * cw, r.y + (dest.row + 0.5) * ch, boardTileSize);
         return;
       }
-      const slot = slots.current.get(id);
-      if (!slot) {
+      const slotView = slots.current.get(landed);
+      if (!slotView) {
         finish();
         return;
       }
-      slot.measureInWindow((x, y, w, h) => flyTo(x + w / 2, y + h / 2, w));
+      slotView.measureInWindow((x, y, w, h) => flyTo(x + w / 2, y + h / 2, w));
     },
-    [onDrop, onDragEnd, boardRect, boardSize, boardTileSize, flyTo, finish],
+    [onDrop, onDragEnd, boardRect, boardSize, boardTileSize, flyTo, finish]
   );
 
   const ghostStyle = useAnimatedStyle(() => ({
@@ -232,6 +277,7 @@ export function DragLayer({
       dragging: ghost?.id ?? null,
       settling,
       hover,
+      trayHover,
       boardSize,
       ghostSize,
       setBoardView,
@@ -239,6 +285,8 @@ export function DragLayer({
       beginDrag,
       endDrag,
       boardRect,
+      slotRects,
+      trayBlocked: trayBlockedSlots,
       blocked: blockedCells,
       activeId,
       fingerX,
@@ -250,6 +298,7 @@ export function DragLayer({
       ghost,
       settling,
       hover,
+      trayHover,
       boardSize,
       ghostSize,
       setBoardView,
@@ -257,13 +306,15 @@ export function DragLayer({
       beginDrag,
       endDrag,
       boardRect,
+      slotRects,
+      trayBlockedSlots,
       blockedCells,
       activeId,
       fingerX,
       fingerY,
       lift,
       scale,
-    ],
+    ]
   );
 
   return (
@@ -285,23 +336,42 @@ interface TileProps {
   size: number;
   /** Where this tile sits on the board, or omitted for a tray tile. A canceled drag returns here. */
   pos?: Pos;
+  /** The tray slot this tile sits in, for a tray tile. A canceled drag returns here. */
+  slot?: number;
   state?: TileState;
   selected?: boolean;
   onTap: () => void;
   accessibilityLabel?: string;
+  /**
+   * Drawn in the tile's place while it is picked up: exactly what an empty spot here looks like,
+   * so the spot gives no hint the tile was there. (The view stays mounted: it owns the gesture.)
+   */
+  placeholder: ReactNode;
 }
 
 /** A tile that can be tapped (select / place) or dragged onto the board. */
-export function DraggableTile({ die, size, pos, state, selected, onTap, accessibilityLabel }: TileProps) {
+export function DraggableTile({
+  die,
+  size,
+  pos,
+  slot,
+  state,
+  selected,
+  onTap,
+  accessibilityLabel,
+  placeholder,
+}: TileProps) {
   const {
     dragging,
-    settling,
     hover,
+    trayHover,
     boardSize,
     ghostSize,
     beginDrag,
     endDrag,
     boardRect,
+    slotRects,
+    trayBlocked,
     blocked,
     activeId,
     fingerX,
@@ -311,6 +381,23 @@ export function DraggableTile({ die, size, pos, state, selected, onTap, accessib
   } = useDrag();
   const from = pos ?? null;
   const originCell = pos ? pos.row * boardSize + pos.col : -1;
+  const originSlot = slot ?? -1;
+
+  /**
+   * The tray slot a tile centred at (x, y) would land in when off the board, or -1. Like the board,
+   * with `trayBlocked` set a filled slot redirects to the nearest empty one (this tile's own slot
+   * counts as empty).
+   */
+  const traySlotAt = (cell: number, x: number, y: number) => {
+    'worklet';
+    if (cell >= 0) return -1;
+    const i = nearestSlot(slotRects.get(), x, y, ghostSize / 2);
+    const full = trayBlocked.get();
+    if (i < 0 || !full || !full[i] || i === originSlot) return i;
+    const open = full.map((b, j) => b && j !== originSlot);
+    const best = nearestOpenSlot(open, TRAY_COLS, i);
+    return best >= 0 ? best : i;
+  };
 
   const pan = usePanGesture({
     minDistance: 4,
@@ -327,40 +414,45 @@ export function DraggableTile({ die, size, pos, state, selected, onTap, accessib
       scale.set(size / ghostSize);
       scale.set(withTiming(AIR_SCALE, PICKUP));
       hover.set(-1);
-      scheduleOnRN(beginDrag, die, from);
+      trayHover.set(-1);
+      scheduleOnRN(beginDrag, die, from, originSlot);
     },
     onUpdate: (e) => {
       'worklet';
       if (activeId.get() !== die.id) return;
       fingerX.set(e.absoluteX);
       fingerY.set(e.absoluteY);
-      hover.set(
-        targetOpenCell(
-          boardRect.get(),
-          boardSize,
-          e.absoluteX,
-          e.absoluteY - lift.get(),
-          hover.get(),
-          blocked.get(),
-          originCell,
-        ),
+      const y = e.absoluteY - lift.get();
+      const cell = targetOpenCell(
+        boardRect.get(),
+        boardSize,
+        e.absoluteX,
+        y,
+        hover.get(),
+        blocked.get(),
+        originCell
       );
+      hover.set(cell);
+      trayHover.set(traySlotAt(cell, e.absoluteX, y));
     },
     onDeactivate: (e) => {
       'worklet';
       if (activeId.get() !== die.id) return;
       // activeId stays set until the ghost has settled; DragLayer clears it.
+      const y = e.absoluteY - lift.get();
       const cell = targetOpenCell(
         boardRect.get(),
         boardSize,
         e.absoluteX,
-        e.absoluteY - lift.get(),
+        y,
         hover.get(),
         blocked.get(),
-        originCell,
+        originCell
       );
+      const slot = traySlotAt(cell, e.absoluteX, y);
       hover.set(-1);
-      scheduleOnRN(endDrag, die.id, cell, e.canceled);
+      trayHover.set(-1);
+      scheduleOnRN(endDrag, die.id, cell, slot, e.canceled);
     },
   });
   const tap = useTapGesture({ runOnJS: true, onActivate: onTap });
@@ -375,10 +467,12 @@ export function DraggableTile({ die, size, pos, state, selected, onTap, accessib
         accessibilityLabel={accessibilityLabel ?? `Tile ${die.letter}`}
         accessibilityState={{ selected }}
         accessibilityActions={[{ name: 'activate' }]}
-        onAccessibilityAction={onTap}
-        style={mine ? (settling ? styles.hidden : styles.lifted) : undefined}
-      >
-        <Tile letter={die.letter} size={size} state={state} selected={selected} />
+        onAccessibilityAction={onTap}>
+        {mine ? (
+          placeholder
+        ) : (
+          <Tile letter={die.letter} size={size} state={state} selected={selected} />
+        )}
       </View>
     </GestureDetector>
   );
@@ -387,6 +481,4 @@ export function DraggableTile({ die, size, pos, state, selected, onTap, accessib
 const styles = StyleSheet.create({
   root: { flex: 1 },
   ghost: { position: 'absolute', left: 0, top: 0, zIndex: 10 },
-  lifted: { opacity: 0.25 },
-  hidden: { opacity: 0 },
 });
