@@ -20,7 +20,7 @@ There are exactly 12 dice, each with 6 faces. Letters are stored and displayed i
 | 6   | `THHPWT` |
 | 7   | `NRHRNH` |
 | 8   | `IUEAOU` |
-| 9   | `DFPKVG` |
+| 9   | `PFPKVG` |
 | 10  | `YIIONN` |
 | 11  | `XNBZSK` |
 | 12  | `BCCTDJ` |

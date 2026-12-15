@@ -12,7 +12,7 @@ export const DICE = [
   'THHPWT',
   'NRHRNH',
   'IUEAOU',
-  'DFPKVG',
+  'PFPKVG',
   'YIIONN',
   'XNBZSK',
   'BCCTDJ',
