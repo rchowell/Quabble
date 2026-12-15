@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { rollDice } from '@/game/dice';
 import {
   clearAll,
-  clearInvalid,
+  clearLoose,
   emptyPlacements,
   placeAt,
   placedTiles,
@@ -87,7 +87,7 @@ describe('grid', () => {
   });
 });
 
-describe('clearInvalid', () => {
+describe('clearLoose', () => {
   const board = () => {
     let p = emptyPlacements(dice);
     p = placeAt(p, 0, { row: 0, col: 0 });
@@ -96,28 +96,18 @@ describe('clearInvalid', () => {
     return p;
   };
 
-  it('sends back only the tiles that are not valid', () => {
-    const p = clearInvalid(board(), { 0: 'valid', 1: 'valid', 2: 'idle' });
+  it('sends back only the tiles not kept', () => {
+    const p = clearLoose(board(), new Set([0, 1]));
     expect(p[0]).toEqual({ row: 0, col: 0 });
     expect(p[1]).toEqual({ row: 0, col: 1 });
     expect(p[2]).toBeNull();
   });
 
-  it('treats tiles with no state as invalid', () => {
-    const p = clearInvalid(board(), { 0: 'valid', 1: 'valid' });
-    expect(p[2]).toBeNull();
-    expect(p[0]).not.toBeNull();
+  it('sends everything back when every tile is kept', () => {
+    expect(clearLoose(board(), new Set([0, 1, 2]))).toEqual(clearAll(board()));
   });
 
-  it('sends everything back when every tile is valid', () => {
-    expect(clearInvalid(board(), { 0: 'valid', 1: 'valid', 2: 'valid' })).toEqual(
-      clearAll(board())
-    );
-  });
-
-  it('sends everything back when no tile is valid', () => {
-    expect(clearInvalid(board(), { 0: 'invalid', 1: 'invalid', 2: 'idle' })).toEqual(
-      clearAll(board())
-    );
+  it('sends everything back when no tile is kept', () => {
+    expect(clearLoose(board(), new Set())).toEqual(clearAll(board()));
   });
 });

@@ -24,7 +24,7 @@ const RULES = [
 // shows its word, so placed tiles move by dragging.
 const PLACE = 'Tap a tile in the tray, then tap an empty square to place it. Or drag it there.';
 const FADE =
-  'Tiles that are part of a word are solid. Tiles that are not part of any word fade out.';
+  'A tile is solid when it is in a word of 3 or more letters and everything it spells is a word. Other tiles fade out.';
 const CONTROLS_READ = [
   PLACE,
   'Drag a placed tile to move it. Dropping it on another tile swaps them.',
@@ -67,7 +67,7 @@ const EXAMPLES: Example[] = [
     title: 'Not solved',
     text: 'NT and TT are not words.',
     rows: ['CAT', '.NT'],
-    marks: { '1,2': 'invalid' },
+    marks: { '0,2': 'invalid', '1,1': 'invalid', '1,2': 'invalid' },
   },
   {
     ok: false,

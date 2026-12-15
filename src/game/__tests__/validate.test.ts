@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { grid } from '@/game/testGrid';
-import { findRuns, validateGrid } from '@/game/validate';
+import { findRuns, longWordTiles, validateGrid } from '@/game/validate';
 
 const WORDS = new Set(['CAT', 'CATS', 'TOE', 'ANT', 'AN', 'DOG']);
 const isWord = (w: string) => WORDS.has(w);
@@ -35,7 +35,7 @@ describe('RULES.md worked examples', () => {
       .filter((p) => p.kind === 'not-a-word')
       .map((p) => p.kind === 'not-a-word' && p.word);
     expect(bad.sort()).toEqual(['NT', 'TT']);
-    expect(r.tileStates[2]).toBe('valid'); // the T in CAT is also in TT, but CAT is a word
+    expect(r.tileStates[2]).toBe('invalid'); // the T in CAT is also in TT, which is not a word
     expect(r.tileStates[4]).toBe('invalid'); // only in NT and TT
   });
 
@@ -70,7 +70,7 @@ describe('validateGrid', () => {
     expect(r.problems).toEqual([{ kind: 'unplaced', count: 7 }]);
   });
 
-  it('marks tiles: valid in a 3+ letter word, invalid in only non-words or 2-letter words, idle when in no run', () => {
+  it('marks tiles: valid in a 3+ letter word, invalid in only 2-letter words, idle when in no run', () => {
     expect(check(['CAT', '.N.']).tileStates).toEqual({
       0: 'valid',
       1: 'valid',
@@ -82,7 +82,32 @@ describe('validateGrid', () => {
     expect(check(['C.A']).tileStates).toEqual({ 0: 'idle', 1: 'idle' });
   });
 
+  it('marks a tile in any non-word invalid, even if its other run is a word', () => {
+    // CAT and DOG are words, but every column (CD, AO, TG) is not.
+    const r = check(['CAT', 'DOG']);
+    expect(r.solved).toBe(false);
+    expect(new Set(Object.values(r.tileStates))).toEqual(new Set(['invalid']));
+    // Only the tiles in the non-words (NT, TT) are affected; the rest of CAT stays valid.
+    expect(check(['CAT', '.NT']).tileStates).toEqual({
+      0: 'valid',
+      1: 'valid',
+      2: 'invalid',
+      3: 'invalid',
+      4: 'invalid',
+    });
+  });
+
   it('an empty board is not solved', () => {
     expect(validateGrid([], 0, isWord).solved).toBe(false);
+  });
+});
+
+describe('longWordTiles', () => {
+  it('has every tile in a valid 3+ letter word, even one that is also in a non-word', () => {
+    expect(longWordTiles(check(['CAT', '.NT']).runs)).toEqual(new Set([0, 1, 2]));
+  });
+
+  it('leaves out tiles only in 2-letter words', () => {
+    expect(longWordTiles(check(['CAT', '.N.']).runs)).toEqual(new Set([0, 1, 2]));
   });
 });

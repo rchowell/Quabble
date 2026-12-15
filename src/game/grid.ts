@@ -92,16 +92,16 @@ export function clearAll(placements: Placements): Placements {
 }
 
 /**
- * Send back only the tiles not marked `valid` in `states` (tiles in no valid 3+ letter word). If
- * every tile on the board is valid, or none is, everything goes back (same as `clearAll`).
+ * Send back only the tiles not in `keep` (Reset keeps the tiles in valid 3+ letter words). If that
+ * would keep every tile on the board, or none, everything goes back (same as `clearAll`).
  */
-export function clearInvalid(placements: Placements, states: Record<number, string>): Placements {
+export function clearLoose(placements: Placements, keep: ReadonlySet<number>): Placements {
   const onBoard = Object.keys(placements)
     .map(Number)
     .filter((id) => placements[id]);
-  const invalid = onBoard.filter((id) => states[id] !== 'valid');
-  if (invalid.length === 0 || invalid.length === onBoard.length) return clearAll(placements);
+  const loose = onBoard.filter((id) => !keep.has(id));
+  if (loose.length === 0 || loose.length === onBoard.length) return clearAll(placements);
   const next = { ...placements };
-  for (const id of invalid) next[id] = null;
+  for (const id of loose) next[id] = null;
   return next;
 }

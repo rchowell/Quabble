@@ -141,8 +141,8 @@ function PlayGame() {
     haptics.select();
   }, [restartRound, haptics]);
 
-  // Reset sends invalid tiles back to the tray (all tiles if none are invalid); with all tiles
-  // already there, it shuffles the tray.
+  // Reset sends tiles in no valid 3+ letter word back to the tray (all tiles if there are none);
+  // with all tiles already there, it shuffles the tray.
   const allInTray = placedIds.size === 0;
   const resetOrShuffle = () => {
     if (allInTray) shuffleTray();

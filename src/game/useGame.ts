@@ -5,7 +5,7 @@ import { useDictionary } from '@/game/dictionary';
 import {
   BOARD_SIZE,
   clearAll,
-  clearInvalid,
+  clearLoose,
   emptyPlacements,
   occupancy,
   placeAt,
@@ -24,7 +24,13 @@ import {
   shuffleTray as shuffled,
   syncTray,
 } from '@/game/tray';
-import { findRuns, validateGrid, type CheckedRun, type GridResult } from '@/game/validate';
+import {
+  findRuns,
+  longWordTiles,
+  validateGrid,
+  type CheckedRun,
+  type GridResult,
+} from '@/game/validate';
 import { formatDefinition, newlyPlayed, nextTileRun, runKey } from '@/game/wordInfo';
 import { useHaptics } from '@/hooks/useHaptics';
 import { loadJSON, saveJSON } from '@/state/storage';
@@ -225,13 +231,14 @@ export function useGame(boardSize: number, { swapTiles = false, tapReads = false
   );
 
   /**
-   * Reset: send back the tiles that aren't part of a valid word; if all are valid (or none are),
-   * send back everything. So a second press clears the board. Until the check for the current
-   * tiles lands, it clears everything rather than trust a stale check.
+   * Reset: send back the tiles that aren't in a valid 3+ letter word; if all are (or none are),
+   * send back everything. So a second press clears the board. A word stays whole even if a stray
+   * tile beside it makes a non-word and fades some of its tiles (`tileStates`). Until the check for
+   * the current tiles lands, it clears everything rather than trust a stale check.
    */
   const clearBoard = useCallback(() => {
-    const states = checked?.tiles === tiles ? checked.result.tileStates : null;
-    update((p) => (states ? clearInvalid(p, states) : clearAll(p)));
+    const keep = checked?.tiles === tiles ? longWordTiles(checked.result.runs) : null;
+    update((p) => (keep ? clearLoose(p, keep) : clearAll(p)));
     setSelected(null);
   }, [update, checked, tiles]);
 

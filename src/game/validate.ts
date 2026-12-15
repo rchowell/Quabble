@@ -38,6 +38,10 @@ export interface GridResult {
  */
 export const isLongWord = (r: CheckedRun) => r.valid && r.ids.length >= 3;
 
+/** Every tile in a valid word of 3+ letters, including any that are also in a non-word. */
+export const longWordTiles = (runs: readonly CheckedRun[]): Set<number> =>
+  new Set(runs.filter(isLongWord).flatMap((r) => r.ids));
+
 /** Every maximal run of 2+ adjacent tiles, across and down. */
 export function findRuns(tiles: readonly PlacedTile[]): Run[] {
   const at = new Map<string, PlacedTile>();
@@ -95,8 +99,9 @@ function isConnected(tiles: readonly PlacedTile[]): boolean {
 
 /**
  * Check a grid. `totalTiles` is how many tiles the roll has (12 in play); fewer placed means
- * not solved. Tile colours: `valid` if in a valid run of 3+ letters; else `invalid` if in any run
- * (a non-word, or a 2-letter word, which never satisfies rule 3 on its own); else `idle`.
+ * not solved. Tile states: `valid` if in a valid run of 3+ letters and in no run that isn't a word;
+ * else `invalid` if in any run (a non-word, or only a 2-letter word, which never satisfies rule 3 on
+ * its own); else `idle`. So every tile is `valid` exactly when the grid meets rules 2 and 3.
  */
 export function validateGrid(
   tiles: readonly PlacedTile[],
@@ -109,20 +114,24 @@ export function validateGrid(
   if (tiles.length < totalTiles)
     problems.push({ kind: 'unplaced', count: totalTiles - tiles.length });
 
+  const inLong = longWordTiles(runs);
   const inRun = new Set<number>();
-  const inLong = new Set<number>();
+  const inNonWord = new Set<number>();
   for (const r of runs) {
     r.ids.forEach((id) => inRun.add(id));
-    if (!r.valid) problems.push({ kind: 'not-a-word', word: r.word });
-    else if (isLongWord(r)) r.ids.forEach((id) => inLong.add(id));
+    if (!r.valid) {
+      problems.push({ kind: 'not-a-word', word: r.word });
+      r.ids.forEach((id) => inNonWord.add(id));
+    }
   }
 
   const tileStates: Record<number, TileCheck> = {};
   const short: number[] = [];
   for (const t of tiles) {
-    // A tile in a valid 3+ letter word reads as valid, even if its other run is not a word.
-    // Two-letter words never make a tile valid.
-    tileStates[t.id] = inLong.has(t.id) ? 'valid' : inRun.has(t.id) ? 'invalid' : 'idle';
+    // One non-word makes a tile invalid, even if its other run is a word. Two-letter words never
+    // make a tile valid.
+    const ok = inLong.has(t.id) && !inNonWord.has(t.id);
+    tileStates[t.id] = ok ? 'valid' : inRun.has(t.id) ? 'invalid' : 'idle';
     if (!inLong.has(t.id)) short.push(t.id);
   }
   if (short.length) problems.push({ kind: 'no-long-word', ids: short });

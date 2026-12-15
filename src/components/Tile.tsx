@@ -5,15 +5,16 @@ import { makeStyles, type, useColors } from '@/theme';
 
 export type TileState = 'idle' | 'valid' | 'invalid';
 
-/** Opacity of a placed tile that isn't part of any valid word. */
+/** Opacity of a placed tile whose board check isn't `valid`. */
 const DIM = 0.65;
 
 interface Props {
   letter: string;
   size?: number;
   /**
-   * Board check result. `valid` (in at least one word) draws at full opacity; `invalid` and `idle`
-   * (in no word) draw dimmed. Omit for tiles off the board (tray, drag ghost, examples).
+   * Board check result (see `validateGrid`). `valid` (in a 3+ letter word and no non-word) draws at
+   * full opacity; `invalid` and `idle` draw dimmed. Omit for tiles off the board (tray, drag ghost,
+   * examples).
    */
   state?: TileState;
   /** Picked up for tap-to-place: drawn raised with an accent outline. */
