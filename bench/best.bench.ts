@@ -1,7 +1,7 @@
 /// <reference types="node" />
 /**
- * Benchmark of the "best solutions" path (findBest, src/game/solver/best.ts), the one the app
- * uses. See bench/README.md.
+ * Benchmark of the path the app uses: solveRoll (src/game/solver/index.ts), each roll's best 5
+ * solutions and rating. See bench/README.md.
  *
  *   node bench/best.bench.ts [options]
  *
@@ -14,13 +14,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { findBest, type BestResult } from '../src/game/solver/best.ts';
-import { Lexicon } from '../src/game/solver/lexicon.ts';
-import { RANKED_WORDS, WORD_LIST } from '../src/game/solver/wordList.generated.ts';
+import { getLexicon, RATINGS, solveRoll, type SolvedRoll } from '../src/game/solver/index.ts';
 
 const ROLLS = fileURLToPath(new URL('rolls.txt', import.meta.url));
 const BASELINE = fileURLToPath(new URL('baseline-best.tsv', import.meta.url));
-const LADDER = [1000, 2000, 5000, 10000, 20000, 40000, RANKED_WORDS, Infinity];
 const STEP_NAMES = ['1k', '2k', '5k', '10k', '20k', '40k', 'ranked', 'all'];
 
 const args = process.argv.slice(2);
@@ -35,11 +32,11 @@ let rolls = option('--roll')
   : readFileSync(ROLLS, 'utf8').trim().split('\n');
 if (option('--rolls')) rolls = rolls.slice(0, Number(option('--rolls')));
 
-const lexicon = new Lexicon(WORD_LIST);
+getLexicon(); // build the word list before timing
 
 interface Row {
   roll: string;
-  result: BestResult;
+  result: SolvedRoll;
   ms: number;
 }
 const rows: Row[] = [];
@@ -47,7 +44,7 @@ for (const roll of rolls) {
   let best: Row | undefined;
   for (let k = 0; k < repeat; k++) {
     const t = performance.now();
-    const result = findBest(lexicon, roll, { ladder: LADDER });
+    const result = solveRoll(roll);
     const ms = performance.now() - t;
     if (!best || ms < best.ms) best = { roll, result, ms };
   }
@@ -78,13 +75,15 @@ const none = rows.filter((r) => r.result.floor === null).length;
 console.log(
   `easiest solution's vocabulary: ${STEP_NAMES.map((n, i) => `${n} ${floors[i]}`).join(', ')}, none ${none}`
 );
+const rated = RATINGS.map((rating) => rows.filter((r) => r.result.rating === rating).length);
+console.log(`ratings: ${RATINGS.map((r, i) => `${r} ${rated[i]}`).join(', ')}, none ${none}`);
 const incomplete = rows.filter((r) => !r.result.complete);
 if (incomplete.length) console.log(`hit a budget: ${incomplete.map((r) => r.roll).join(' ')}`);
 
 if (rows.length === 1) {
   const r = rows[0].result;
   console.log(
-    `\n${rows[0].roll}: floor ${STEP_NAMES[r.floor ?? -1] ?? 'none'}, ${r.floorSolutions} solutions there`
+    `\n${rows[0].roll}: ${r.rating ?? 'unsolvable'} (difficulty ${r.difficulty ?? '-'}; vocabularies for 1–5 solutions: ${r.vocabularies.join(', ') || '-'})`
   );
   for (const s of r.solutions) {
     console.log(`  [${STEP_NAMES[s.step]}] ${s.words.join(' ')}   (${s.rows.join(' / ')})`);
@@ -93,15 +92,19 @@ if (rows.length === 1) {
   console.log(`\nslowest rolls:`);
   for (const r of [...rows].sort((a, b) => b.ms - a.ms).slice(0, 8)) {
     const steps = r.result.steps.map((s) => `${s.solutions}`).join('/');
-    console.log(`  ${r.roll}  ${ms(r.ms).padStart(9)}  solutions per step ${steps}`);
+    console.log(
+      `  ${r.roll}  ${ms(r.ms).padStart(9)}  ${(r.result.rating ?? '-').padEnd(6)}  solutions per step ${steps}`
+    );
   }
 }
 
 // Baseline: deterministic fields only.
-const header = 'roll\tfloor\tfloor_solutions\tcomplete\tsteps\tnodes\tbest';
+const header = 'roll\trating\tdifficulty\tfloor\tfloor_solutions\tcomplete\tsteps\tnodes\tbest';
 const line = (r: Row) =>
   [
     r.roll,
+    r.result.rating ?? '-',
+    r.result.difficulty ?? '-',
     r.result.floor ?? '-',
     r.result.floorSolutions,
     r.result.complete,

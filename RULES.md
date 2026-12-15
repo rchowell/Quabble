@@ -33,7 +33,15 @@ There are exactly 12 dice, each with 6 faces. Letters are stored and displayed i
 
 - A roll gives each of the 12 dice one face, picked uniformly from its 6 faces.
 - The rolled letter is fixed. The player cannot change, rotate or reroll a single die.
-- Most rolls are solvable, but **not all**. See Open Questions.
+- About 1 roll in 140 has no solution. The game never deals one: it checks each roll with the solver (`src/game/puzzle.ts`, `rollPuzzle`) and rolls all 12 dice again until the roll has a solution.
+
+## Difficulty
+
+- Every roll is rated **easy**, **medium**, **hard** or **expert**. The rating shows above the board.
+- The rating measures how far down a list of words, most common first, the player must know words to solve the roll. With V(k) the fewest such words that give the roll k different solutions (different sets of words), the roll's difficulty is √(V(1) × V(5)). Word commonness comes from wordfreq (`data/word-ranks.tsv`).
+- The levels are percentiles of difficulty among the rolls the game deals: **easy** is the easiest 50%, **medium** the next 25% (to the 75th percentile), **hard** the next 15% (to the 90th), **expert** the hardest 10%.
+- The same roll always gets the same rating, on every device. Changing the dice, the dictionary, the word ranks or the formula means measuring the percentiles again (`npm run ratings:calibrate`).
+- Implementation: `src/game/solver/rating.ts`.
 
 ## Placing Tiles
 
@@ -111,6 +119,5 @@ C A T . D O G
 
 ## Open Questions (not yet decided — ask the user, don't invent)
 
-- **Unsolvable rolls.** Some rolls have no solution. The user plans to build a solver later to check rolls. It's not decided whether the game will filter out unsolvable rolls or let them through.
 - **Getting stuck.** It's not decided whether the player can reroll, give up or get a hint when stuck.
 - **Board size / UI limits.** The rules set no limit. The playable board size is a UI decision not yet made.

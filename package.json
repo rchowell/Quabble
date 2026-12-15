@@ -53,7 +53,9 @@
     "words:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning scripts/build-word-list.ts --check",
     "bench:solver": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON bench/solver.bench.ts",
     "bench:solver:profile": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --cpu-prof --cpu-prof-dir=bench/profiles bench/solver.bench.ts",
-    "bench:best": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON bench/best.bench.ts"
+    "bench:best": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON bench/best.bench.ts",
+    "ratings:calibrate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/calibrate-ratings.ts",
+    "ratings:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/calibrate-ratings.ts --check"
   },
   "private": true,
   "jest": {

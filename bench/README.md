@@ -2,12 +2,12 @@
 
 Two benchmarks share a fixed set of 200 rolls (`rolls.txt`, rolled from the real dice with seed 1):
 
-- **`best.bench.ts`** times the path the app uses: `findBest` (src/game/solver/best.ts), the best 5 solutions of each roll and its rating signals. Baseline: `baseline-best.tsv`.
+- **`best.bench.ts`** times the path the app uses: `solveRoll` (src/game/solver/index.ts), each roll's best 5 solutions and its rating. Baseline: `baseline-best.tsv`.
 - **`solver.bench.ts`** times the raw search (`solve`, src/game/solver/solve.ts) on every word with a node budget: the code's speed in nodes per second. Baseline: `baseline.tsv`.
 
 ```sh
 npm run bench:best                            # the app's path, all 200 rolls (~2 s)
-npm run bench:best -- --roll CGORLTHAKYKJ     # one roll, with its best solutions
+npm run bench:best -- --roll CGORLTHAKYKJ     # one roll, with its rating and best solutions
 npm run bench:best -- --check                 # fail if any result differs from the baseline
 
 npm run bench:solver                          # raw search, 500k-node budget per roll (~45 s)
@@ -42,12 +42,16 @@ bun build bench/best.bench.ts --target=node --outfile=bench/profiles/best.mjs
 cp bench/rolls.txt bench/profiles/ && node --jitless bench/profiles/best.mjs
 ```
 
+## Rating cut points
+
+`npm run ratings:calibrate` deals 10,000 puzzles as the game does and writes the difficulty percentiles that separate easy, medium, hard and expert to `src/game/solver/ratingCuts.generated.ts` (about 90 s). `npm run ratings:check` fails if they are stale. The baseline of `best.bench.ts` records each roll's difficulty and rating, so `--check` catches a change to either.
+
 ## Results so far (Apple M3, Node 24)
 
-|                                   | JIT                             | `--jitless`                      |
-| --------------------------------- | ------------------------------- | -------------------------------- |
-| Raw search speed                  | 1.64M nodes/s                   | 107k nodes/s                     |
-| Word list build                   | 10 ms                           | 140 ms                           |
-| Best solutions, 300 rolls, top 10 | p50 8 ms, p99 80 ms, max 150 ms | p50 118 ms, p99 1.4 s, max 2.4 s |
+|                                          | JIT                            | `--jitless`                                 |
+| ---------------------------------------- | ------------------------------ | ------------------------------------------- |
+| Raw search speed                         | 1.64M nodes/s                  | 107k nodes/s                                |
+| Word list build                          | 10 ms                          | 140 ms                                      |
+| `solveRoll` (best 5 + rating), 200 rolls | p50 6 ms, p99 73 ms, max 74 ms | p50 87 ms, p90 361 ms, p99 1.1 s, max 1.2 s |
 
-Best 5 on 1,000 rolls (JIT): p50 5 ms, p90 24 ms, max 113 ms; 7 rolls have no solution. Solving with every word instead (first 40 rolls, no budget): p50 0.6 s, p90 7 s, 2 still running after 20 s; median 17k solutions per roll.
+`solveRoll` on 5,000 rolls (JIT): p50 5 ms, p90 22 ms, p99 63 ms, max 309 ms; 24 rolls have no solution. Solving with every word instead (first 40 rolls, no budget): p50 0.6 s, p90 7 s, 2 still running after 20 s; median 17k solutions per roll.

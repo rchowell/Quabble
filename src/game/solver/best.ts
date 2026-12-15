@@ -8,14 +8,14 @@ import { solve, type Solution } from './solve.ts';
  *
  * Solving with every word finds tens of thousands of solutions for a typical roll (p90 7 s in
  * Node), almost all of them full of obscure words. So the search climbs a ladder instead: solve
- * using only the 1,000 most common words; if that gives fewer than `count` solutions, the 2,000
- * most common; then 5k, 10k, 20k, 40k, every ranked word, every word. Small vocabularies search
- * fast, so most rolls stop within a few steps.
+ * using only the 1,000 most common words; if that gives fewer than 5 solutions (`count` and
+ * `depth`), the 2,000 most common; then 5k, 10k, 20k, 40k, every ranked word, every word. Small
+ * vocabularies search fast, so most rolls stop within a few steps.
  *
- * Measured on 1,000 random rolls, best 5 (Node on an M3; bench/README.md): p50 5 ms, p90 24 ms,
- * max 113 ms; without the JIT, as on a phone, about 15× that. A coarser ladder (5k, 10k, 20k,
- * 40k, all) was slower throughout: fewer steps, but each overshoots. The lexicon must be in frequency order (the generated list is):
- * a word's index is its rank.
+ * Measured on 5,000 random rolls (Node on an M3; bench/README.md): p50 5 ms, p90 22 ms, p99
+ * 63 ms, max 309 ms; without the JIT, as on a phone, about 15× that. A coarser ladder (5k, 10k,
+ * 20k, 40k, all) was slower throughout: fewer steps, but each overshoots. The lexicon must be in
+ * frequency order (the generated list is): a word's index is its rank.
  *
  * ## Ranking
  *
@@ -30,9 +30,11 @@ import { solve, type Solution } from './solve.ts';
  *
  * ## Rating signals
  *
- * `floor` (the first step with any solution: how rare a word the friendliest solution needs)
- * and `floorSolutions` (how many solutions that vocabulary allows) are the inputs for a
- * difficulty rating. Both are deterministic, given node budgets rather than a time limit.
+ * `vocabularies` holds, for k = 1 to `depth`, the fewest most-common words that give k
+ * solutions: rating.ts turns them into a difficulty rating. They are exact, because the search
+ * goes on until a step's vocabulary holds `depth` solutions and enumerates all of that step's
+ * solutions. `floor` and `floorSolutions` summarize the same thing by ladder step. All are
+ * deterministic, given node budgets rather than a time limit.
  */
 
 /** Vocabulary sizes, most common words first. `Infinity` is every word. */
@@ -63,6 +65,9 @@ export interface BestOptions {
   maxNodes?: number;
   /** Stop after about this long in all. Makes results depend on the device: not for ratings. */
   timeLimitMs?: number;
+  /** How many entries of `vocabularies` to find (the search goes on until it has this many
+   * solutions, even past `count`). Default 5. */
+  depth?: number;
 }
 
 export interface StepStats {
@@ -82,6 +87,11 @@ export interface BestResult {
   floor: number | null;
   /** Solutions using only the floor's vocabulary (at most `maxPerStep`); 0 when unsolvable. */
   floorSolutions: number;
+  /** Entry k: the fewest words, most common first, that make k + 1 solutions (that is, 1 + the
+   * rank of the rarest word in the solution with the (k+1)th least rare rarest word). Up to
+   * `depth` entries; fewer if the roll has fewer solutions. Exact when `complete`, unless the
+   * last step stopped at `maxPerStep` (then an entry may overstate). */
+  vocabularies: number[];
   /** No budget cut a step short, so `floor` and `floorSolutions` are exact. */
   complete: boolean;
   ladder: readonly number[];
@@ -128,6 +138,7 @@ export function findBest(
   const maxPerStep = options.maxPerStep ?? 1000;
   const maxNodes = options.maxNodes ?? 2_000_000;
   const deadline = options.timeLimitMs === undefined ? Infinity : t0 + options.timeLimitMs;
+  const depth = options.depth ?? 5;
 
   const found = new Map<string, RankedSolution>();
   const steps: StepStats[] = [];
@@ -158,9 +169,23 @@ export function findBest(
       complete = false; // a node or time budget, not the per-step cap
       break;
     }
-    if (found.size >= count) break;
+    if (found.size >= Math.max(count, depth)) break;
   }
 
-  const solutions = [...found.values()].sort(compareSolutions).slice(0, count);
-  return { solutions, floor, floorSolutions, complete, ladder, steps, ms: now() - t0 };
+  const all = [...found.values()];
+  const vocabularies = all
+    .map((s) => s.rarest + 1)
+    .sort((a, b) => a - b)
+    .slice(0, depth);
+  const solutions = all.sort(compareSolutions).slice(0, count);
+  return {
+    solutions,
+    floor,
+    floorSolutions,
+    vocabularies,
+    complete,
+    ladder,
+    steps,
+    ms: now() - t0,
+  };
 }
