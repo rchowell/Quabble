@@ -8,3 +8,4 @@ expo-env.d.ts
 assets
 AGENTS.md
 .claude/worktrees
+src/game/solver/wordList.generated.ts
