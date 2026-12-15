@@ -61,6 +61,7 @@ const EXAMPLES: Example[] = [
     title: 'Not solved',
     text: 'AN is a word, but N is only in a two-letter word.',
     rows: ['CAT', '.N.'],
+    marks: { '1,1': 'invalid' },
   },
   {
     ok: false,
