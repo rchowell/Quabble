@@ -84,9 +84,9 @@ export interface PlayLayout {
    */
   lift: number;
   /**
-   * The word strip above the board (as wide as the board's wells), and the space between it and
-   * the board: negative on tablets, where the strip tucks into the board's empty top margin. Null
-   * when it isn't shown.
+   * The word strip above the board (as wide as the board's wells, less their rounded corners), and
+   * the space between it and the board: negative on tablets, where the strip tucks into the board's
+   * empty top margin. Null when it isn't shown.
    */
   strip: { width: number; height: number; gap: number } | null;
 }
@@ -138,8 +138,13 @@ export function playLayout(
   { strip: withStrip = false }: { strip?: boolean } = {}
 ): PlayLayout {
   const { width: W, height: H } = area;
-  const stripFor = (board: BoardMetrics, gap: number) =>
-    withStrip ? { width: board.cell * BOARD_SIZE, height: STRIP_HEIGHT, gap } : null;
+  const stripFor = (board: BoardMetrics, gap: number) => {
+    if (!withStrip) return null;
+    // Text flush with a well's straight side looks too far left, since the corner under it curves
+    // away. So the strip starts a third of the corner's radius in (tuned by eye).
+    const inset = CELL_INSET + Math.round(tileRadius(board.tile) / 3);
+    return { width: board.cell * BOARD_SIZE - inset * 2, height: STRIP_HEIGHT, gap };
+  };
 
   if (!roomy) {
     /** Height the strip adds to the board's column. */

@@ -18,13 +18,13 @@ describe('sanitizeSettings: swapTiles', () => {
 });
 
 describe('sanitizeSettings: showDefinitions', () => {
-  it('defaults to off, including for settings saved without it', () => {
-    expect(DEFAULT_SETTINGS.showDefinitions).toBe(false);
-    expect(sanitizeSettings({ theme: 'dark' }).showDefinitions).toBe(false);
+  it('defaults to on, including for settings saved without it', () => {
+    expect(DEFAULT_SETTINGS.showDefinitions).toBe(true);
+    expect(sanitizeSettings({ theme: 'dark' }).showDefinitions).toBe(true);
   });
 
   it('keeps a stored boolean and rejects anything else', () => {
-    expect(sanitizeSettings({ showDefinitions: true }).showDefinitions).toBe(true);
-    expect(sanitizeSettings({ showDefinitions: 'yes' }).showDefinitions).toBe(false);
+    expect(sanitizeSettings({ showDefinitions: false }).showDefinitions).toBe(false);
+    expect(sanitizeSettings({ showDefinitions: 'no' }).showDefinitions).toBe(true);
   });
 });

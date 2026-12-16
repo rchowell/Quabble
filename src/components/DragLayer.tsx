@@ -103,6 +103,11 @@ interface Props {
   blocked: boolean[] | null;
   /** Filled tray slots, or null to let a drop land on another tray tile (they swap). */
   trayBlocked: boolean[] | null;
+  /**
+   * The board is out of play (the round is over, or a roll is being dealt): a tile still held is let
+   * go where it was. Its view may be gone, so the gesture's own end can't be relied on.
+   */
+  locked?: boolean;
   /** A tile was picked up. */
   onDragStart?: (id: number) => void;
   /** The finger let go (dropped or canceled); the ghost may still be settling. */
@@ -125,6 +130,7 @@ export function DragLayer({
   onDrop,
   blocked,
   trayBlocked,
+  locked = false,
   onDragStart,
   onDragEnd,
   children,
@@ -214,6 +220,22 @@ export function DragLayer({
     setSettling(false);
     activeId.set(-1);
   }, [activeId]);
+
+  // Locked: let go of any held tile. With no active id, the rest of its gesture is ignored.
+  const [wasLocked, setWasLocked] = useState(locked);
+  if (locked !== wasLocked) {
+    setWasLocked(locked);
+    if (locked) {
+      setGhost(null);
+      setSettling(false);
+    }
+  }
+  useEffect(() => {
+    if (!locked) return;
+    activeId.set(-1);
+    hover.set(-1);
+    trayHover.set(-1);
+  }, [locked, activeId, hover, trayHover]);
 
   /** Glide the ghost to a window-space centre and size, then hand over to the real tile. */
   const flyTo = useCallback(

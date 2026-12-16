@@ -33,7 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'light',
   accent: 'terracotta',
   haptics: true,
-  showDefinitions: false,
+  showDefinitions: true,
   swapTiles: false,
 };
 

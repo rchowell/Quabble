@@ -1,6 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { boardMetrics, playLayout, trayMetrics, TRAY_TILE } from '@/components/playLayout';
+import {
+  boardMetrics,
+  CELL_INSET,
+  playLayout,
+  tileRadius,
+  trayMetrics,
+  TRAY_TILE,
+} from '@/components/playLayout';
 
 const SLOTS = 12;
 
@@ -117,6 +124,18 @@ describe('playLayout', () => {
     expect(column(l) + l.lift).toBeLessThanOrEqual(area.height);
     expect(column(l) + l.lift).toBeGreaterThan(area.height - 2);
     expect(l.tray.height + l.lift).toBeLessThanOrEqual(area.height);
+  });
+
+  it.each([
+    ['phone', { width: 386, height: 700 }, false],
+    ['tablet, portrait', { width: 984, height: 1196 }, true],
+    ['tablet, landscape', { width: 1328, height: 852 }, true],
+  ])('starts the strip where the first well looks to start: %s', (_, area, roomy) => {
+    const { board, strip } = playLayout(area, roomy, SLOTS, withStrip);
+    // The strip is centred over the board, so its left edge is half the difference in.
+    const intoWell = (board.width - strip!.width) / 2 - (board.padding + CELL_INSET);
+    // A third of the well's corner radius in, to the nearest point.
+    expect(Math.abs(intoWell - tileRadius(board.tile) / 3)).toBeLessThanOrEqual(0.5);
   });
 
   it('keeps the phone strip a small gap above the board', () => {

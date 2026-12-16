@@ -25,7 +25,7 @@ Designs (claude.ai design canvases): header variations https://claude.ai/artifac
 - **Dealing:** New Roll, Play Again and a first launch empty the board and tray (the wells pulse) and the pill reads "Rating…". After that frame is on screen, `rollPuzzle` runs on the JS thread, typically in about 0.1 s on a phone and rarely over a second. The pulse runs on the UI thread, so it keeps moving while the solver blocks JS. Then the dice pop into the tray. With Reduce Motion on, the wells stay still.
 - **Cold start:** while words.db opens, the Suspense fallback draws the same loading board, so the first launch shows one continuous loading screen.
 - **Saved games:** the rating and the best solutions are saved with the game (`puzzle` in `quabble.game.v1`). A save from before this feature keeps its tiles and is rated just after the board appears. If such a roll turns out to have no solution, a new roll is dealt.
-- **Eye:** disabled while dealing or rating, during a drag, and during the solve celebration. Hidden if no solution fits the 9×9 board.
+- **Eye:** disabled while dealing or rating, and during the solve celebration. It stays live during a drag, like the menu; a tile still held when the round ends goes back where it was. Hidden if no solution fits the 9×9 board.
 - **Confirmation:** "Show solutions?" with "This ends the round. See the best ways to solve this roll, most common words first." The buttons are Show Solutions and Keep Playing. Keep Playing changes nothing.
 - **Solutions mode:**
   - The board shows the solution centered, as plain tiles. VoiceOver reads it as one element, e.g. "Solution 2 of 5: BILL, HELD, HIT, KING".

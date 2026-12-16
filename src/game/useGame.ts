@@ -345,10 +345,12 @@ export function useGame(boardSize: number, { swapTiles = false, tapReads = false
 
   /**
    * Drag finished: drop on a board cell, or anywhere else into the tray: slot `slot` if it was
-   * dropped on one (-1 otherwise). Returns the tray slot it landed in, or -1 for the board.
+   * dropped on one (-1 otherwise). Returns the tray slot it landed in, or -1 for the board. A tile
+   * still in the air when the round ended (the player gave up mid-drag) stays where it was.
    */
   const drop = useCallback(
     (id: number, pos: Pos | null, slot = -1): number => {
+      if (over) return tray.indexOf(id);
       setSelected(null);
       haptics.tap();
       // The drag layer already steered the drop to an open cell; `place` guards against a race.
@@ -358,7 +360,7 @@ export function useGame(boardSize: number, { swapTiles = false, tapReads = false
       }
       return sendToTray(id, slot);
     },
-    [inBounds, update, place, sendToTray, haptics]
+    [over, tray, inBounds, update, place, sendToTray, haptics]
   );
 
   /**

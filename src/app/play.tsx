@@ -212,8 +212,6 @@ function PlayGame() {
   const { roomy, layout, onPlayAreaLayout } = usePlayLayout(showing);
   /** Bumped when the solutions' definitions arrive, to draw them. */
   const [, setDefined] = useState(0);
-  /** A tile is being dragged: the solutions can't open under it. */
-  const [dragging, setDragging] = useState(false);
 
   const showSolutions = useCallback(() => {
     // Back to the solution last shown for this roll, or the best one.
@@ -263,7 +261,7 @@ function PlayGame() {
           label: 'Show solutions',
           icon: 'eye',
           onPress: finished ? showSolutions : () => setConfirmOpen(true),
-          disabled: rating === null || dragging || (solved && !revealed),
+          disabled: rating === null || (solved && !revealed),
         };
 
   /** Tap a solution's tile: its next word goes in the strip, as on the player's board. */
@@ -336,11 +334,8 @@ function PlayGame() {
         onDrop={game.drop}
         blocked={swapTiles ? null : game.blocked}
         trayBlocked={swapTiles ? null : game.trayBlocked}
-        onDragStart={() => {
-          setDragging(true);
-          haptics.select();
-        }}
-        onDragEnd={() => setDragging(false)}>
+        locked={game.gaveUp || game.dealing}
+        onDragStart={haptics.select}>
         <Screen style={[styles.screen, roomy && styles.screenRoomy]}>
           <View style={!roomy && styles.header}>
             <ScreenHeader
