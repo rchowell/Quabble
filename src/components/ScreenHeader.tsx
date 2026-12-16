@@ -9,8 +9,12 @@ interface HeaderAction {
   /** Visible text, or the accessibility label when `icon` is set. */
   label: string;
   onPress: () => void;
-  /** Show an icon instead of the text label. */
-  icon?: 'menu';
+  /** Show an icon (Feather) instead of the text label. */
+  icon?: 'menu' | 'eye' | 'eye-off';
+  /** Draw the icon in the accent colour (a mode that's on) instead of muted. */
+  tint?: 'accent';
+  /** Drawn faded, and doesn't respond. */
+  disabled?: boolean;
 }
 
 interface Props {
@@ -61,22 +65,31 @@ function HeaderButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={action.label}
+      accessibilityState={{ disabled: !!action.disabled }}
+      disabled={action.disabled}
       onPress={action.onPress}
       hitSlop={12}
       style={({ pressed }) => [
         styles.side,
         { alignItems: align === 'left' ? 'flex-start' : 'flex-end' },
         pressed && { opacity: 0.6 },
+        action.disabled && styles.disabled,
       ]}>
-      {action.icon === 'menu' ? <MenuIcon /> : <Text style={styles.action}>{action.label}</Text>}
+      {action.icon ? (
+        <HeaderIcon name={action.icon} tint={action.tint} />
+      ) : (
+        <Text style={styles.action}>{action.label}</Text>
+      )}
     </Pressable>
   );
 }
 
-/** Feather's menu glyph in the muted text colour: present but quiet. */
-function MenuIcon() {
+/** A Feather glyph in the muted text colour (present but quiet), or the accent when tinted. */
+function HeaderIcon({ name, tint }: { name: NonNullable<HeaderAction['icon']>; tint?: 'accent' }) {
   const colors = useColors();
-  return <Feather name="menu" size={22} color={colors.textMuted} />;
+  return (
+    <Feather name={name} size={22} color={tint === 'accent' ? colors.accent : colors.textMuted} />
+  );
 }
 
 const useStyles = makeStyles((c) => ({
@@ -90,4 +103,5 @@ const useStyles = makeStyles((c) => ({
   title: { ...type.heading, color: c.text, flex: 1, textAlign: 'center' },
   titleNode: { flex: 1, alignItems: 'center' },
   action: { ...type.body, color: c.accent, fontFamily: fonts.bold },
+  disabled: { opacity: 0.35 },
 }));

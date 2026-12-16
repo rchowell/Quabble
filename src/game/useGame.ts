@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { rollDice } from '@/game/dice';
+import { DICE } from '@/game/dice';
 import { useDictionary } from '@/game/dictionary';
 import {
   clearAll,
@@ -16,7 +16,15 @@ import {
   type Placements,
   type Pos,
 } from '@/game/grid';
-import { parseSave, type SavedGame } from '@/game/savedGame';
+import { rollPuzzle } from '@/game/puzzle';
+import {
+  gameFromPuzzle,
+  parseSave,
+  puzzleInfoOf,
+  type SavedGame,
+  type SolutionInfo,
+} from '@/game/savedGame';
+import { solveRoll } from '@/game/solver';
 import { dropInTray, initialTray, shuffleTray as shuffled, syncTray } from '@/game/tray';
 import {
   findRuns,
@@ -31,10 +39,18 @@ import { loadJSON, saveJSON } from '@/state/storage';
 
 const STORAGE_KEY = 'quabble.game.v1';
 
-function freshGame(): SavedGame {
-  const dice = rollDice();
-  return { dice, placements: emptyPlacements(dice), tray: initialTray(dice) };
-}
+/**
+ * What the board and tray show while a roll is dealt: no tiles, and every tray slot empty. Its
+ * fields are constants, so nothing derived from it changes until the roll arrives.
+ */
+const DEALING: SavedGame = {
+  dice: [],
+  placements: {},
+  tray: DICE.map(() => null),
+  puzzle: null,
+};
+
+const NO_SOLUTIONS: readonly SolutionInfo[] = [];
 
 /** A grid result, tagged with the exact tiles it was computed for. */
 interface Checked {
@@ -53,18 +69,26 @@ interface Options {
 }
 
 /**
- * Play state for one round: the roll, where each tile sits, the selected tile (tap-to-place),
- * the live grid check, and the word whose definition is showing. The game in progress is saved
- * between launches.
+ * Play state for one round: dealing the roll, where each tile sits, the selected tile
+ * (tap-to-place), the live grid check, the word whose definition is showing, and giving up. The
+ * game in progress is saved between launches.
  */
 export function useGame(boardSize: number, { swapTiles = false, tapReads = false }: Options = {}) {
   const dictionary = useDictionary();
   const haptics = useHaptics();
 
-  const [game, setGame] = useState<SavedGame>(() => {
-    return parseSave(loadJSON<unknown>(STORAGE_KEY, null)) ?? freshGame();
-  });
+  /** The roll in play; null while a new one is dealt (the board and tray show empty). */
+  const [round, setRound] = useState<SavedGame | null>(() =>
+    parseSave(loadJSON<unknown>(STORAGE_KEY, null))
+  );
+  const game = round ?? DEALING;
+  const dealing = round === null;
+  /** A saved roll from before ratings: it plays at once, and is rated just after it shows. */
+  const unrated = round !== null && round.puzzle === null;
+  /** Changes when a roll arrives, and when the same roll is replayed (it restarts the tray's pop-in). */
   const [rollId, setRollId] = useState(0);
+  /** The player showed the solutions, which ends the round (RULES.md, "Solutions"). */
+  const [gaveUp, setGaveUp] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [checked, setChecked] = useState<Checked | null>(null);
   /** Set when the last word lookup failed; bumping `retryToken` re-runs the check. */
@@ -78,7 +102,7 @@ export function useGame(boardSize: number, { swapTiles = false, tapReads = false
    */
   const prevRuns = useRef<CheckedRun[] | null>(null);
 
-  const { dice, placements, tray } = game;
+  const { dice, placements, tray, puzzle } = game;
   /** Filled tray slots: what a drag into the tray must avoid when not swapping. */
   const trayBlocked = useMemo(() => tray.map((id) => id !== null), [tray]);
   const tiles = useMemo(() => placedTiles(dice, placements), [dice, placements]);
@@ -93,6 +117,7 @@ export function useGame(boardSize: number, { swapTiles = false, tapReads = false
   // Live check: look up any new words, then validate. Until a lookup lands, the previous states
   // stay on screen; `solved` only counts for the current tiles.
   useEffect(() => {
+    if (dealing) return;
     let cancelled = false;
     const words = findRuns(tiles).map((r) => r.word);
     dictionary
@@ -113,50 +138,96 @@ export function useGame(boardSize: number, { swapTiles = false, tapReads = false
     return () => {
       cancelled = true;
     };
-  }, [tiles, dice.length, dictionary, retryToken]);
+  }, [dealing, tiles, dice.length, dictionary, retryToken]);
 
   const retryCheck = useCallback(() => setRetryToken((n) => n + 1), []);
 
   const result = checked?.result;
-  const solved = checked?.tiles === tiles && !!result?.solved;
+  const solved = !dealing && checked?.tiles === tiles && !!result?.solved;
+  /** The round is over: solved, or given up. The board is locked. */
+  const over = solved || gaveUp;
 
-  // Keep the game in progress; forget it once solved so the next visit starts a new roll.
+  // Keep the game in progress; forget it once over (or abandoned for a new roll), so the next
+  // visit starts a new roll.
   useEffect(() => {
-    saveJSON(STORAGE_KEY, solved ? null : game);
-  }, [game, solved]);
+    saveJSON(STORAGE_KEY, round && !over ? round : null);
+  }, [round, over]);
 
   /** Change the board; tiles leaving or joining it get their tray slots updated to match. */
   const update = useCallback((fn: (p: Placements) => Placements) => {
-    setGame((g) => {
+    setRound((g) => {
+      if (!g) return g;
       const next = fn(g.placements);
       return { ...g, placements: next, tray: syncTray(g.tray, next) };
     });
   }, []);
 
-  /** A new round begins (new roll or replay): forget the selection, the check and the word shown. */
+  /**
+   * A new round begins (new roll or replay): forget the selection, the check, the word shown and
+   * giving up.
+   */
   const resetRound = useCallback(() => {
-    setRollId((n) => n + 1);
     setSelected(null);
     setChecked(null);
     setCheckFailed(false);
     setShownKey(null);
+    setGaveUp(false);
     prevRuns.current = null;
   }, []);
 
+  // Deal a new roll, or rate a saved one. Solving blocks the JS thread (typically ~0.1 s on a
+  // phone, rarely over a second; bench/README.md), so it waits for the board to reach the screen
+  // first. While dealing, the board is empty and its wells pulse on the UI thread.
+  useEffect(() => {
+    if (!dealing && !unrated) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => {
+      timer = setTimeout(() => {
+        if (cancelled) return;
+        if (dealing) {
+          setRound(gameFromPuzzle(rollPuzzle()));
+          setRollId((n) => n + 1);
+          resetRound();
+          return;
+        }
+        // About 1 roll in 140 has no solution: a saved one is swapped for a new roll.
+        const info = puzzleInfoOf(solveRoll(dice.map((d) => d.letter)));
+        setRound((r) => (r?.dice !== dice ? r : info ? { ...r, puzzle: info } : null));
+      }, 0);
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [dealing, unrated, dice, resetRound]);
+
+  /** Deal a new roll: the board and tray empty while it's dealt and rated. */
   const newRoll = useCallback(() => {
-    setGame(freshGame());
+    setRound(null);
     resetRound();
   }, [resetRound]);
 
   /** Start the round over with the same roll: every tile back in the tray, in its first order. */
   const restart = useCallback(() => {
-    setGame((g) => ({ ...g, placements: emptyPlacements(g.dice), tray: initialTray(g.dice) }));
+    setRound((g) => g && { ...g, placements: emptyPlacements(g.dice), tray: initialTray(g.dice) });
+    setRollId((n) => n + 1);
     resetRound();
   }, [resetRound]);
 
+  /** Show the solutions: this ends the round, so the board locks (RULES.md, "Solutions"). */
+  const giveUp = useCallback(() => {
+    setGaveUp(true);
+    setSelected(null);
+  }, []);
+
+  /** Drop the selection (a tile picked up for tap-to-place), if any. */
+  const deselect = useCallback(() => setSelected(null), []);
+
   /** Rearrange the tiles in the tray at random. */
   const shuffleTray = useCallback(() => {
-    setGame((g) => ({ ...g, tray: shuffled(g.tray) }));
+    setRound((g) => g && { ...g, tray: shuffled(g.tray) });
     setSelected(null);
   }, []);
 
@@ -166,14 +237,15 @@ export function useGame(boardSize: number, { swapTiles = false, tapReads = false
    */
   const sendToTray = useCallback(
     (id: number, slot: number) => {
-      const landed = dropInTray(game.tray, game.placements, id, slot, swapTiles).slot;
-      setGame((g) => {
+      const landed = dropInTray(tray, placements, id, slot, swapTiles).slot;
+      setRound((g) => {
+        if (!g) return g;
         const r = dropInTray(g.tray, g.placements, id, slot, swapTiles);
         return { ...g, tray: r.tray, placements: r.placements };
       });
       return landed;
     },
-    [game, swapTiles]
+    [tray, placements, swapTiles]
   );
 
   /**
@@ -305,6 +377,12 @@ export function useGame(boardSize: number, { swapTiles = false, tapReads = false
 
   return {
     dice,
+    /** A roll is being dealt: the board and tray are empty, and actions do nothing. */
+    dealing,
+    /** The roll's rating; null while it's dealt or rated. */
+    rating: puzzle?.rating ?? null,
+    /** The roll's best solutions, best first; empty until it's rated. */
+    solutions: puzzle?.solutions ?? NO_SOLUTIONS,
     rollId,
     placements,
     tray,
@@ -315,11 +393,15 @@ export function useGame(boardSize: number, { swapTiles = false, tapReads = false
     tapReads,
     tileStates: result?.tileStates ?? {},
     solved,
+    gaveUp,
+    over,
     checkFailed,
     retryCheck,
     reading,
     newRoll,
     restart,
+    giveUp,
+    deselect,
     clearBoard,
     shuffleTray,
     pressTrayTile,

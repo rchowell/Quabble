@@ -1,8 +1,7 @@
 import { router, useFocusEffect, type ErrorBoundaryProps } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
-  ActivityIndicator,
   BackHandler,
   Pressable,
   Text,
@@ -11,8 +10,9 @@ import {
 } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
-import { Board } from '@/components/Board';
-import { DiceTray } from '@/components/DiceTray';
+import { Board, EmptyBoard } from '@/components/Board';
+import { DiceTray, EmptyTray } from '@/components/DiceTray';
+import { RATING_LABELS, DifficultyPill } from '@/components/DifficultyPill';
 import { DragLayer } from '@/components/DragLayer';
 import { MenuButton } from '@/components/MenuButton';
 import { Overlay } from '@/components/Overlay';
@@ -20,6 +20,7 @@ import { playLayout } from '@/components/playLayout';
 import { Screen } from '@/components/Screen';
 import { goBackOrHome, ScreenHeader } from '@/components/ScreenHeader';
 import { WordStrip } from '@/components/WordStrip';
+import { DICE } from '@/game/dice';
 import { DictionaryProvider } from '@/game/dictionary';
 import { BOARD_SIZE } from '@/game/grid';
 import { useGame } from '@/game/useGame';
@@ -27,12 +28,12 @@ import { useHaptics } from '@/hooks/useHaptics';
 import { useRoomy } from '@/hooks/useRoomy';
 import { ROOMY_CARD_WIDTH } from '@/layout';
 import { useSettings } from '@/state/SettingsContext';
-import { makeStyles, radius, spacing, type, useColors } from '@/theme';
+import { makeStyles, radius, spacing, type } from '@/theme';
 
 /** Play screen: opens the word list, then runs the round. */
 export default function PlayScreen() {
   return (
-    <DictionaryProvider fallback={<Loading />}>
+    <DictionaryProvider fallback={<PlaySkeleton />}>
       <PlayGame />
     </DictionaryProvider>
   );
@@ -62,17 +63,69 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
-function Loading() {
+/**
+ * The size of the play area (between the header and the footer), for `playLayout`: the board is
+ * the largest that fits there with the tray (and the word strip above it), centred together.
+ * Tablets get more room around the grid, and in landscape the tray moves beside it.
+ */
+function usePlayLayout() {
+  const roomy = useRoomy();
+  const { showDefinitions } = useSettings();
+  const [area, setArea] = useState({ width: 0, height: 0 });
+  const onPlayAreaLayout = useCallback((e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setArea({ width, height });
+  }, []);
+  const layout = useMemo(
+    () =>
+      area.width > 0 ? playLayout(area, roomy, DICE.length, { strip: showDefinitions }) : null,
+    [area, roomy, showDefinitions]
+  );
+  return { roomy, layout, onPlayAreaLayout };
+}
+
+const noop = () => {};
+
+/**
+ * The Play screen with nothing dealt: shown while the word list opens. It has the same header,
+ * board and tray sizes as `PlayGame` dealing a roll, so a first launch shows one loading board.
+ */
+function PlaySkeleton() {
   const styles = useStyles();
-  const colors = useColors();
+  const { roomy, layout, onPlayAreaLayout } = usePlayLayout();
   return (
     <View style={styles.root}>
-      <Screen>
-        <ScreenHeader title="Quabble" />
-        <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
-          <Text style={styles.wordsBody}>Opening the word list…</Text>
+      <Screen style={[styles.screen, roomy && styles.screenRoomy]}>
+        <View style={!roomy && styles.header}>
+          <ScreenHeader
+            title={<DifficultyPill rating={null} />}
+            left={{ label: 'Menu', icon: 'menu', onPress: noop, disabled: true }}
+            right={null}
+          />
         </View>
+        <View
+          style={[styles.playArea, layout && { paddingBottom: layout.lift }]}
+          onLayout={onPlayAreaLayout}>
+          {layout && layout.board.width > 0 ? (
+            <View
+              style={[
+                styles.group,
+                { flexDirection: layout.side ? 'row' : 'column', gap: layout.gap },
+              ]}>
+              <View>
+                {layout.strip ? <WordStrip {...layout.strip} reading={null} /> : null}
+                <EmptyBoard metrics={layout.board} />
+              </View>
+              <EmptyTray
+                slots={DICE.length}
+                tileSize={layout.tray.tile}
+                gap={layout.tray.gap}
+                vertical={layout.tray.vertical}
+              />
+            </View>
+          ) : null}
+        </View>
+        <View style={styles.footer} />
       </Screen>
     </View>
   );
@@ -83,20 +136,7 @@ function PlayGame() {
   const haptics = useHaptics();
   const { showDefinitions, swapTiles } = useSettings();
   const game = useGame(BOARD_SIZE, { swapTiles, tapReads: showDefinitions });
-  // The board is the largest that fits with the tray (and the word strip above it), in the space
-  // between the header and the Reset button; they're centred together there. Tablets get more room
-  // around the grid, and in landscape the tray moves beside it (see `playLayout`).
-  const roomy = useRoomy();
-  const [area, setArea] = useState({ width: 0, height: 0 });
-  const onPlayAreaLayout = useCallback((e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout;
-    setArea({ width, height });
-  }, []);
-  const slots = game.tray.length;
-  const layout = useMemo(
-    () => (area.width > 0 ? playLayout(area, roomy, slots, { strip: showDefinitions }) : null),
-    [area, roomy, slots, showDefinitions]
-  );
+  const { roomy, layout, onPlayAreaLayout } = usePlayLayout();
 
   const {
     solved,
@@ -128,6 +168,18 @@ function PlayGame() {
     if (solved) haptics.success();
   }, [solved, haptics]);
 
+  // Say how hard a roll is once it's rated (the pill changes silently otherwise). A game opened
+  // with its rating already known isn't announced.
+  const { rating } = game;
+  const hadRating = useRef(rating !== null);
+  useEffect(() => {
+    if (rating === null) hadRating.current = false;
+    else if (!hadRating.current) {
+      hadRating.current = true;
+      AccessibilityInfo.announceForAccessibility(`New roll. Difficulty: ${RATING_LABELS[rating]}`);
+    }
+  }, [rating]);
+
   const newRoll = useCallback(() => {
     resetRound();
     setMenuOpen(false);
@@ -145,6 +197,7 @@ function PlayGame() {
   // with all tiles already there, it shuffles the tray.
   const allInTray = placedIds.size === 0;
   const resetOrShuffle = () => {
+    if (game.dealing) return;
     if (allInTray) shuffleTray();
     else clearTiles();
     haptics.select();
@@ -177,10 +230,9 @@ function PlayGame() {
         trayBlocked={swapTiles ? null : game.trayBlocked}
         onDragStart={haptics.select}>
         <Screen style={[styles.screen, roomy && styles.screenRoomy]}>
-          {/* Title left empty: space reserved for future header content. */}
           <View style={!roomy && styles.header}>
             <ScreenHeader
-              title={null}
+              title={<DifficultyPill rating={rating} />}
               left={{ label: 'Menu', icon: 'menu', onPress: () => setMenuOpen(true) }}
               right={null}
             />
@@ -202,6 +254,7 @@ function PlayGame() {
                     metrics={layout.board}
                     celebrate={solved}
                     onCelebrated={onCelebrated}
+                    dealing={game.dealing}
                   />
                   {/* Floats over the board's bottom edge so showing it doesn't resize the board. */}
                   {game.checkFailed ? (
@@ -268,29 +321,32 @@ function PlayGame() {
             ) : null}
           </View>
 
-          {/* Kept apart from the tray at the bottom of the screen so it isn't hit by accident. */}
-          {solved ? (
-            // Same spot as Reset, so the layout doesn't shift; empty until the result shows.
-            <View style={styles.clear}>
-              {revealed ? (
+          {/*
+            Kept apart from the tray at the bottom of the screen so it isn't hit by accident. Its
+            height is fixed, whatever it holds, so the board never changes size.
+          */}
+          <View style={styles.footer}>
+            {solved ? (
+              // The solved screen's Reset (same roll, empty board), once the result shows.
+              revealed ? (
                 <Animated.View entering={FadeIn.delay(150)}>
                   <MenuButton
                     label="Reset"
                     variant="ghost"
                     onPress={restart}
-                    style={styles.clearButton}
+                    style={styles.footerButton}
                   />
                 </Animated.View>
-              ) : null}
-            </View>
-          ) : (
-            <MenuButton
-              label={allInTray ? 'Shuffle' : 'Reset'}
-              variant="ghost"
-              onPress={resetOrShuffle}
-              style={styles.clear}
-            />
-          )}
+              ) : null
+            ) : (
+              <MenuButton
+                label={allInTray ? 'Shuffle' : 'Reset'}
+                variant="ghost"
+                onPress={resetOrShuffle}
+                style={styles.footerButton}
+              />
+            )}
+          </View>
         </Screen>
       </DragLayer>
 
@@ -324,9 +380,9 @@ const useStyles = makeStyles((c) => ({
   group: { alignItems: 'center' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   center: { textAlign: 'center' },
-  clear: { alignSelf: 'center', minHeight: 44 },
-  /** The solved screen's Reset (same roll, empty board) sits in Reset's spot, at its height. */
-  clearButton: { minHeight: 44 },
+  /** The bottom row: Reset or Shuffle, the solved screen's Reset. */
+  footer: { height: 44, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  footerButton: { minHeight: 44 },
   hidden: { opacity: 0 },
   /** Fills the tray's footprint exactly (the tray stays laid out underneath). */
   result: {

@@ -57,18 +57,12 @@ export function DiceTray({
     { width: tileSize, height: tileSize, borderRadius: tileRadius(tileSize) },
   ];
   const letters = tray.flatMap((id) => (id === null ? [] : (diceById.get(id)?.letter ?? [])));
-  /** Slot indices in lines of `TRAY_COLS`: rows, or columns when vertical. */
-  const lines = Array.from({ length: Math.ceil(tray.length / TRAY_COLS) }, (_, i) =>
-    Array.from(
-      { length: Math.min(TRAY_COLS, tray.length - i * TRAY_COLS) },
-      (_, j) => i * TRAY_COLS + j
-    )
-  );
+  const lines = trayLines(tray.length);
   const renderSlot = (slot: number) => {
     const id = tray[slot];
     const d = id === null ? undefined : diceById.get(id);
     return (
-      <PopIn key={`${rollId}-${slot}`} delay={slot * STAGGER_MS}>
+      <PopIn key={`${rollId}-${slot}`} delay={slot * STAGGER_MS} still={!d}>
         <View ref={(v) => registerSlot(slot, v)} collapsable={false}>
           {d ? (
             <DraggableTile
@@ -117,6 +111,49 @@ export function DiceTray({
   );
 }
 
+/** Slot indices in lines of `TRAY_COLS`: rows, or columns when vertical. */
+function trayLines(slots: number): number[][] {
+  return Array.from({ length: Math.ceil(slots / TRAY_COLS) }, (_, i) =>
+    Array.from({ length: Math.min(TRAY_COLS, slots - i * TRAY_COLS) }, (_, j) => i * TRAY_COLS + j)
+  );
+}
+
+/**
+ * The tray with every slot empty: the loading screen's tray while the word list opens, before
+ * there is a game (or a drag layer) to draw `DiceTray` with. Same size as the real one.
+ */
+export function EmptyTray({
+  slots,
+  tileSize,
+  gap,
+  vertical,
+}: {
+  slots: number;
+  tileSize: number;
+  gap: number;
+  vertical: boolean;
+}) {
+  const styles = useStyles();
+  const slot = [
+    styles.slot,
+    { width: tileSize, height: tileSize, borderRadius: tileRadius(tileSize) },
+  ];
+  return (
+    <View
+      style={[styles.tray, { gap, padding: gap, flexDirection: vertical ? 'row' : 'column' }]}
+      accessible
+      accessibilityLabel="Tray: empty">
+      {trayLines(slots).map((line, i) => (
+        <View key={i} style={{ gap, flexDirection: vertical ? 'column' : 'row' }}>
+          {line.map((n) => (
+            <View key={n} style={slot} />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** A ring over the slot a dragged tile would drop into. */
 function SlotHighlight({ slot, radius }: { slot: number; radius: number }) {
   const styles = useStyles();
@@ -133,9 +170,22 @@ function SlotHighlight({ slot, radius }: { slot: number; radius: number }) {
   );
 }
 
-function PopIn({ delay, children }: { delay: number; children: React.ReactNode }) {
-  const [anim] = useState(() => new Animated.Value(0));
+/**
+ * A tile popping into its slot, `delay` ms after the roll arrives. A slot that's empty at the
+ * time (`still`), as while a roll is dealt, just shows: the pop is for the tiles.
+ */
+function PopIn({
+  delay,
+  still,
+  children,
+}: {
+  delay: number;
+  still: boolean;
+  children: React.ReactNode;
+}) {
+  const [anim] = useState(() => new Animated.Value(still ? 1 : 0));
   useEffect(() => {
+    if (still) return;
     Animated.spring(anim, {
       toValue: 1,
       delay,
@@ -143,6 +193,8 @@ function PopIn({ delay, children }: { delay: number; children: React.ReactNode }
       tension: 140,
       useNativeDriver: Platform.OS !== 'web',
     }).start();
+    // Only the first render's `still` counts: a slot that empties later doesn't pop again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anim, delay]);
   return (
     <Animated.View style={{ opacity: anim, transform: [{ scale: anim }] }}>

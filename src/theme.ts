@@ -52,6 +52,14 @@ export interface ThemeColors {
    * accent, so the grid suits each palette.
    */
   gridWell: string;
+  /**
+   * Difficulty signs, after ski-trail markings: easy is a green circle, medium a blue square, hard
+   * a black diamond (expert, two). `trailRim` outlines the black ones, so they show on dark grounds.
+   */
+  trailEasy: string;
+  trailMedium: string;
+  trailHard: string;
+  trailRim: string;
 }
 
 /** Linen day: pale linen ground, white raised surfaces, deeper ink tones for text contrast. */
@@ -72,6 +80,10 @@ export const lightColors: ThemeColors = {
   invalid: '#B0544A',
   // Terracotta's grid (see `accents`).
   gridWell: '#F1E8DC',
+  trailEasy: '#1A7A43',
+  trailMedium: '#1F5FA8',
+  trailHard: '#1C1B19',
+  trailRim: '#1C1B19',
 };
 
 /** Linen night: warm near-black ground, lifted terracotta accent. */
@@ -92,6 +104,11 @@ export const darkColors: ThemeColors = {
   invalid: '#C47457',
   // Terracotta's grid (see `accents`).
   gridWell: '#26201B',
+  // Green and blue lifted to read on the dark pill; black stays black, with a light rim.
+  trailEasy: '#4FB37A',
+  trailMedium: '#6A9EDC',
+  trailHard: '#1C1B19',
+  trailRim: '#EFECE7',
 };
 
 export type Scheme = 'light' | 'dark';
