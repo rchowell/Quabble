@@ -32,7 +32,7 @@ const LEVELS: Record<Rating, string> = {
   expert: 'The hardest 10%.',
 };
 const STUCK =
-  'Start a new roll from the menu, or tap the eye to see the best solutions. Seeing them ends the round.';
+  'Start a new roll from the menu, or tap the eye to see the best solutions. Seeing them ends the round. Tap a tile of a solution to see what its word means.';
 
 // How the board works in this app (UI, not rules). With Show definitions on, tapping a placed tile
 // shows its word, so placed tiles move by dragging.

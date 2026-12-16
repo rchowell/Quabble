@@ -71,18 +71,20 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
  * the largest that fits there with the tray (and the word strip above it), centred together.
  * Tablets get more room around the grid, and in landscape the tray moves beside it.
  */
-function usePlayLayout() {
+function usePlayLayout(showingSolutions = false) {
   const roomy = useRoomy();
   const { showDefinitions } = useSettings();
+  // The word strip is there while definitions are on, and always while solutions show: tapping a
+  // solution's tile reads its word there (on tablets the board is a little smaller meanwhile).
+  const strip = showDefinitions || showingSolutions;
   const [area, setArea] = useState({ width: 0, height: 0 });
   const onPlayAreaLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setArea({ width, height });
   }, []);
   const layout = useMemo(
-    () =>
-      area.width > 0 ? playLayout(area, roomy, DICE.length, { strip: showDefinitions }) : null,
-    [area, roomy, showDefinitions]
+    () => (area.width > 0 ? playLayout(area, roomy, DICE.length, { strip }) : null),
+    [area, roomy, strip]
   );
   return { roomy, layout, onPlayAreaLayout };
 }
@@ -151,7 +153,6 @@ function PlayGame() {
   const dictionary = useDictionary();
   const { showDefinitions, swapTiles } = useSettings();
   const game = useGame(BOARD_SIZE, { swapTiles, tapReads: showDefinitions });
-  const { roomy, layout, onPlayAreaLayout } = usePlayLayout();
 
   const {
     solved,
@@ -208,6 +209,7 @@ function PlayGame() {
     !!peek && peek.open && peek.roll === rollId && !game.dealing && solutions.length > 0;
   const page = showing ? Math.min(peek.page, solutions.length - 1) : 0;
   const solution = showing ? solutions[page] : null;
+  const { roomy, layout, onPlayAreaLayout } = usePlayLayout(showing);
   /** Bumped when the solutions' definitions arrive, to draw them. */
   const [, setDefined] = useState(0);
   /** A tile is being dragged: the solutions can't open under it. */
@@ -373,13 +375,7 @@ function PlayGame() {
                     dealing={game.dealing}
                     locked={finished}
                     shown={solution?.cells}
-                    shownLabel={
-                      solution
-                        ? `Solution ${page + 1} of ${solutions.length}: ${solution.words.join(', ')}`
-                        : undefined
-                    }
-                    // Taps read only where there's a strip to read in (Show definitions).
-                    onShownPress={game.tapReads ? readSolutionTile : undefined}
+                    onShownPress={readSolutionTile}
                   />
                   {/* Floats over the board's bottom edge so showing it doesn't resize the board. */}
                   {game.checkFailed && !showing ? (

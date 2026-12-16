@@ -45,12 +45,8 @@ interface Props {
    * to drag or select. Tapping a tile still shows its word when taps read (`game.tapReads`).
    */
   locked?: boolean;
-  /**
-   * Letters to draw instead of the game (a solution), as plain tiles. Without `onShownPress` the
-   * board reads to VoiceOver as one element, `shownLabel`.
-   */
+  /** Letters to draw instead of the game (a solution), as plain tiles. */
   shown?: BoardLetters | null;
-  shownLabel?: string;
   /** Tapping one of `shown`'s tiles: shows its word, as on the player's board when taps read. */
   onShownPress?: (pos: Pos) => void;
 }
@@ -70,7 +66,6 @@ export function Board({
   dealing = false,
   locked = false,
   shown = null,
-  shownLabel,
   onShownPress,
 }: Props) {
   const styles = useStyles();
@@ -143,10 +138,7 @@ export function Board({
             hoverStyle,
           ]}
         />
-        <Animated.View
-          style={pulse}
-          accessible={!!shown && !onShownPress}
-          accessibilityLabel={shown && !onShownPress ? shownLabel : undefined}>
+        <Animated.View style={pulse}>
           {ROWS.map((row) => (
             <View key={row} style={styles.row}>
               {ROWS.map((col) => {
