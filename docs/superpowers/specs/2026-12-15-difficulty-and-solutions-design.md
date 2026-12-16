@@ -12,9 +12,9 @@ Designs (claude.ai design canvases): header variations https://claude.ai/artifac
 
 ## Decided with the user
 
-- **Pill A:** a white pill with a border, centered in the header: a ski-trail symbol and the level. Easy is a green circle, medium a blue square, hard a black diamond, expert a double black diamond.
+- **Pill A:** a pill with a border, centered in the header: a ski-trail symbol and the level. It has no fill of its own, so it takes the screen's background (changed from white after trying it on a phone). Easy is a green circle, medium a blue square, hard a black diamond, expert a double black diamond.
 - **Eye at the top right** opens the solutions. A confirmation comes first.
-- **Variant C:** the solution is drawn on the board. The tray's space lists its words, each with its definition. Round ‹ › buttons and "Solution N of 5" replace Reset at the bottom. The header stays, except that the eye becomes an eye-off ("Hide solutions").
+- **Variant C:** the solution is drawn on the board. The tray's space lists its words, each with its definition. ‹ › arrows and "Solution N of 5" replace Reset at the bottom. The arrows are bare icons like the header's menu and eye (the round, bordered buttons of the mock were dropped after trying them on a phone). The header stays, except that the eye becomes an eye-off ("Hide solutions").
 - **Showing the solutions ends the round** (giving up).
 - **After a solve,** the eye shows the solutions without asking.
 - **While a roll is dealt and rated,** the screen shows a loading board rather than preparing the next roll ahead of time.

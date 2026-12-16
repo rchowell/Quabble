@@ -1,7 +1,7 @@
-import Feather from '@expo/vector-icons/Feather';
-import { Pressable, Text, View, type AccessibilityActionEvent } from 'react-native';
+import { Text, View, type AccessibilityActionEvent } from 'react-native';
 
-import { fonts, makeStyles, useColors } from '@/theme';
+import { IconButton } from '@/components/IconButton';
+import { fonts, makeStyles } from '@/theme';
 
 /** Large text grows the label only this far, so the pager keeps the footer's height. */
 const MAX_FONT_SCALE = 1.3;
@@ -14,8 +14,9 @@ interface Props {
 }
 
 /**
- * ‹ Solution 2 of 5 ›: steps through the solutions, in the footer while they show. VoiceOver
- * reads it as one adjustable element: swipe up or down to change the solution.
+ * ‹ Solution 2 of 5 ›: steps through the solutions, in the footer while they show. The arrows look
+ * like the header's buttons. VoiceOver reads it as one adjustable element: swipe up or down to
+ * change the solution.
  */
 export function SolutionPager({ page, count, onChange }: Props) {
   const styles = useStyles();
@@ -34,7 +35,7 @@ export function SolutionPager({ page, count, onChange }: Props) {
       accessibilityValue={{ text: `${page + 1} of ${count}` }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={onAction}>
-      <RoundButton
+      <IconButton
         icon="chevron-left"
         label="Previous solution"
         disabled={!hasPrev}
@@ -43,44 +44,13 @@ export function SolutionPager({ page, count, onChange }: Props) {
       <Text style={styles.label} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
         Solution {page + 1} of {count}
       </Text>
-      <RoundButton
+      <IconButton
         icon="chevron-right"
         label="Next solution"
         disabled={!hasNext}
         onPress={() => onChange(page + 1)}
       />
     </View>
-  );
-}
-
-function RoundButton({
-  icon,
-  label,
-  disabled,
-  onPress,
-}: {
-  icon: 'chevron-left' | 'chevron-right';
-  label: string;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  const styles = useStyles();
-  const colors = useColors();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      hitSlop={6}
-      style={({ pressed }) => [
-        styles.button,
-        pressed && styles.pressed,
-        disabled && styles.disabled,
-      ]}>
-      <Feather name={icon} size={22} color={colors.text} />
-    </Pressable>
   );
 }
 
@@ -95,16 +65,4 @@ const useStyles = makeStyles((c) => ({
     paddingHorizontal: 16,
   },
   label: { fontFamily: fonts.extraBold, fontSize: 17, color: c.text },
-  button: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: c.border,
-    backgroundColor: c.surfaceRaised,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressed: { opacity: 0.7, transform: [{ scale: 0.96 }] },
-  disabled: { opacity: 0.3 },
 }));

@@ -84,7 +84,6 @@ const useStyles = makeStyles((c) => ({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: c.border,
-    backgroundColor: c.surfaceRaised,
   },
   /** Holds the sign or the spinner at the same height, so the label doesn't move. */
   sign: { minWidth: 16, height: 16, alignItems: 'center', justifyContent: 'center' },

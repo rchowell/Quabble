@@ -1,16 +1,16 @@
-import Feather from '@expo/vector-icons/Feather';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { fonts, makeStyles, spacing, type, useColors } from '@/theme';
+import { IconButton, type IconName } from '@/components/IconButton';
+import { fonts, makeStyles, spacing, type } from '@/theme';
 
 export interface HeaderAction {
   /** Visible text, or the accessibility label when `icon` is set. */
   label: string;
   onPress: () => void;
   /** Show an icon (Feather) instead of the text label. */
-  icon?: 'menu' | 'eye' | 'eye-off';
+  icon?: IconName;
   /** Draw the icon in the accent colour (a mode that's on) instead of muted. */
   tint?: 'accent';
   /** Drawn faded, and doesn't respond. */
@@ -61,6 +61,19 @@ function HeaderButton({
 }) {
   const styles = useStyles();
   if (!action) return <View style={styles.side} />;
+  const place = [styles.side, align === 'left' ? styles.alignLeft : styles.alignRight];
+  if (action.icon) {
+    return (
+      <IconButton
+        icon={action.icon}
+        label={action.label}
+        onPress={action.onPress}
+        disabled={action.disabled}
+        tint={action.tint}
+        style={place}
+      />
+    );
+  }
   return (
     <Pressable
       accessibilityRole="button"
@@ -70,25 +83,12 @@ function HeaderButton({
       onPress={action.onPress}
       hitSlop={12}
       style={({ pressed }) => [
-        styles.side,
-        { alignItems: align === 'left' ? 'flex-start' : 'flex-end' },
-        pressed && { opacity: 0.6 },
+        place,
+        pressed && styles.pressed,
         action.disabled && styles.disabled,
       ]}>
-      {action.icon ? (
-        <HeaderIcon name={action.icon} tint={action.tint} />
-      ) : (
-        <Text style={styles.action}>{action.label}</Text>
-      )}
+      <Text style={styles.action}>{action.label}</Text>
     </Pressable>
-  );
-}
-
-/** A Feather glyph in the muted text colour (present but quiet), or the accent when tinted. */
-function HeaderIcon({ name, tint }: { name: NonNullable<HeaderAction['icon']>; tint?: 'accent' }) {
-  const colors = useColors();
-  return (
-    <Feather name={name} size={22} color={tint === 'accent' ? colors.accent : colors.textMuted} />
   );
 }
 
@@ -100,8 +100,11 @@ const useStyles = makeStyles((c) => ({
     marginBottom: spacing.lg,
   },
   side: { width: 88, justifyContent: 'center' },
+  alignLeft: { alignItems: 'flex-start' },
+  alignRight: { alignItems: 'flex-end' },
   title: { ...type.heading, color: c.text, flex: 1, textAlign: 'center' },
   titleNode: { flex: 1, alignItems: 'center' },
   action: { ...type.body, color: c.accent, fontFamily: fonts.bold },
+  pressed: { opacity: 0.6 },
   disabled: { opacity: 0.35 },
 }));
