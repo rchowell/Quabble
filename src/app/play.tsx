@@ -18,12 +18,16 @@ import { MenuButton } from '@/components/MenuButton';
 import { Overlay } from '@/components/Overlay';
 import { playLayout } from '@/components/playLayout';
 import { Screen } from '@/components/Screen';
-import { goBackOrHome, ScreenHeader } from '@/components/ScreenHeader';
+import { goBackOrHome, ScreenHeader, type HeaderAction } from '@/components/ScreenHeader';
+import { SolutionPager } from '@/components/SolutionPager';
+import { SolutionWords } from '@/components/SolutionWords';
 import { WordStrip } from '@/components/WordStrip';
 import { DICE } from '@/game/dice';
-import { DictionaryProvider } from '@/game/dictionary';
+import { DictionaryProvider, useDictionary } from '@/game/dictionary';
 import { BOARD_SIZE } from '@/game/grid';
+import { boardSolutions } from '@/game/solutions';
 import { useGame } from '@/game/useGame';
+import { formatDefinition } from '@/game/wordInfo';
 import { useHaptics } from '@/hooks/useHaptics';
 import { useRoomy } from '@/hooks/useRoomy';
 import { ROOMY_CARD_WIDTH } from '@/layout';
@@ -100,7 +104,7 @@ function PlaySkeleton() {
           <ScreenHeader
             title={<DifficultyPill rating={null} />}
             left={{ label: 'Menu', icon: 'menu', onPress: noop, disabled: true }}
-            right={null}
+            right={{ label: 'Show solutions', icon: 'eye', onPress: noop, disabled: true }}
           />
         </View>
         <View
@@ -131,9 +135,17 @@ function PlaySkeleton() {
   );
 }
 
+/** Which roll's solutions are showing (or were last shown, `open` false), and which one. */
+interface Peek {
+  roll: number;
+  page: number;
+  open: boolean;
+}
+
 function PlayGame() {
   const styles = useStyles();
   const haptics = useHaptics();
+  const dictionary = useDictionary();
   const { showDefinitions, swapTiles } = useSettings();
   const game = useGame(BOARD_SIZE, { swapTiles, tapReads: showDefinitions });
   const { roomy, layout, onPlayAreaLayout } = usePlayLayout();
@@ -145,6 +157,8 @@ function PlayGame() {
     restart: restartRound,
     clearBoard: clearTiles,
     shuffleTray,
+    deselect,
+    giveUp,
   } = game;
   const [menuOpen, setMenuOpen] = useState(false);
   /**
@@ -180,6 +194,78 @@ function PlayGame() {
     }
   }, [rating]);
 
+  // Solutions (RULES.md, "Solutions"): the best ways to solve the roll, drawn on the board one at a
+  // time, with their words and definitions in the tray's space. Showing them ends the round, so
+  // they ask first, unless the round is already over.
+  const solutions = useMemo(() => boardSolutions(game.solutions), [game.solutions]);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  /** Keyed by roll, so a new roll or a replay closes the solutions with no clean-up. */
+  const [peek, setPeek] = useState<Peek | null>(null);
+  const showing =
+    !!peek && peek.open && peek.roll === rollId && !game.dealing && solutions.length > 0;
+  const page = showing ? Math.min(peek.page, solutions.length - 1) : 0;
+  const solution = showing ? solutions[page] : null;
+  /** Bumped when the solutions' definitions arrive, to draw them. */
+  const [, setDefined] = useState(0);
+  /** A tile is being dragged: the solutions can't open under it. */
+  const [dragging, setDragging] = useState(false);
+
+  const showSolutions = useCallback(() => {
+    // Back to the solution last shown for this roll, or the best one.
+    const at = peek?.roll === rollId ? Math.min(peek.page, solutions.length - 1) : 0;
+    deselect();
+    setPeek({ roll: rollId, page: at, open: true });
+    haptics.select();
+    AccessibilityInfo.announceForAccessibilityWithOptions(
+      `Showing solution ${at + 1} of ${solutions.length}`,
+      { queue: true }
+    );
+    dictionary
+      .lookup([...new Set(solutions.flatMap((s) => s.words))])
+      .then(() => setDefined((n) => n + 1))
+      .catch((e) => console.warn('Dictionary lookup failed', e));
+  }, [peek, deselect, rollId, haptics, solutions, dictionary]);
+
+  const hideSolutions = useCallback(() => {
+    setPeek((p) => p && { ...p, open: false });
+    haptics.select();
+  }, [haptics]);
+
+  /** Giving up: the round ends, then the solutions show. */
+  const confirmShow = useCallback(() => {
+    setConfirmOpen(false);
+    giveUp();
+    showSolutions();
+  }, [giveUp, showSolutions]);
+
+  const turnPage = useCallback(
+    (next: number) => {
+      setPeek((p) => p && { ...p, page: next });
+      haptics.select();
+    },
+    [haptics]
+  );
+
+  /** Over and done with: solved (once the celebration ends) or given up. */
+  const finished = revealed || game.gaveUp;
+  /** The round is over (or solutions show): the tray gives its space to a panel. */
+  const trayHidden = game.over || showing;
+  const eye: HeaderAction | null = showing
+    ? { label: 'Hide solutions', icon: 'eye-off', tint: 'accent', onPress: hideSolutions }
+    : rating !== null && solutions.length === 0
+      ? null // no solution fits the board: nothing to show
+      : {
+          label: 'Show solutions',
+          icon: 'eye',
+          onPress: finished ? showSolutions : () => setConfirmOpen(true),
+          disabled: rating === null || dragging || (solved && !revealed),
+        };
+
+  const entries = (solution?.words ?? []).map((word) => ({
+    word,
+    definition: formatDefinition(dictionary.definitionOf(word) ?? '', word),
+  }));
+
   const newRoll = useCallback(() => {
     resetRound();
     setMenuOpen(false);
@@ -208,15 +294,17 @@ function PlayGame() {
     goBackOrHome();
   };
 
-  // Android hardware back toggles the menu instead of abandoning the puzzle.
+  // Android hardware back closes the solutions question, or toggles the menu, instead of
+  // abandoning the puzzle.
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        setMenuOpen((p) => !p);
+        if (confirmOpen) setConfirmOpen(false);
+        else setMenuOpen((p) => !p);
         return true;
       });
       return () => sub.remove();
-    }, [])
+    }, [confirmOpen])
   );
 
   return (
@@ -228,13 +316,17 @@ function PlayGame() {
         onDrop={game.drop}
         blocked={swapTiles ? null : game.blocked}
         trayBlocked={swapTiles ? null : game.trayBlocked}
-        onDragStart={haptics.select}>
+        onDragStart={() => {
+          setDragging(true);
+          haptics.select();
+        }}
+        onDragEnd={() => setDragging(false)}>
         <Screen style={[styles.screen, roomy && styles.screenRoomy]}>
           <View style={!roomy && styles.header}>
             <ScreenHeader
               title={<DifficultyPill rating={rating} />}
               left={{ label: 'Menu', icon: 'menu', onPress: () => setMenuOpen(true) }}
-              right={null}
+              right={eye}
             />
           </View>
 
@@ -248,16 +340,25 @@ function PlayGame() {
                   { flexDirection: layout.side ? 'row' : 'column', gap: layout.gap },
                 ]}>
                 <View>
-                  {layout.strip ? <WordStrip {...layout.strip} reading={reading} /> : null}
+                  {layout.strip ? (
+                    <WordStrip {...layout.strip} reading={reading} hidden={showing} />
+                  ) : null}
                   <Board
                     game={game}
                     metrics={layout.board}
-                    celebrate={solved}
+                    celebrate={solved && !revealed}
                     onCelebrated={onCelebrated}
                     dealing={game.dealing}
+                    locked={finished}
+                    shown={solution?.cells}
+                    shownLabel={
+                      solution
+                        ? `Solution ${page + 1} of ${solutions.length}: ${solution.words.join(', ')}`
+                        : undefined
+                    }
                   />
                   {/* Floats over the board's bottom edge so showing it doesn't resize the board. */}
-                  {game.checkFailed ? (
+                  {game.checkFailed && !showing ? (
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel="Couldn't check your words. Tap to try again."
@@ -270,15 +371,15 @@ function PlayGame() {
                   ) : null}
                 </View>
                 {/*
-                  Once solved, the (empty) tray stays laid out but invisible, so the board doesn't
-                  move, and the result panel takes its place.
+                  Once the round is over, or while solutions show, the tray stays laid out but
+                  invisible, so the board doesn't move, and a panel takes its place.
                 */}
                 <View>
                   <View
-                    style={solved && styles.hidden}
-                    pointerEvents={solved ? 'none' : 'auto'}
-                    importantForAccessibility={solved ? 'no-hide-descendants' : 'auto'}
-                    accessibilityElementsHidden={solved}>
+                    style={trayHidden && styles.hidden}
+                    pointerEvents={trayHidden ? 'none' : 'auto'}
+                    importantForAccessibility={trayHidden ? 'no-hide-descendants' : 'auto'}
+                    accessibilityElementsHidden={trayHidden}>
                     <DiceTray
                       dice={game.dice}
                       tray={game.tray}
@@ -292,13 +393,19 @@ function PlayGame() {
                       onTrayPress={game.pressTray}
                     />
                   </View>
-                  {revealed ? (
+                  {showing ? (
+                    <View style={styles.words}>
+                      <SolutionWords key={page} entries={entries} stacked={layout.side} />
+                    </View>
+                  ) : finished ? (
                     <Animated.View
                       entering={FadeInDown.springify().damping(14)}
                       style={styles.result}
                       accessibilityLiveRegion="polite">
-                      <Text accessibilityRole="header" style={styles.resultTitle}>
-                        Solved!
+                      <Text
+                        accessibilityRole="header"
+                        style={[styles.resultTitle, game.gaveUp && styles.resultTitleOver]}>
+                        {game.gaveUp ? 'Round over' : 'Solved!'}
                       </Text>
                       {/* Stacked when the tray stands beside the board: its footprint is narrow. */}
                       <View
@@ -308,7 +415,7 @@ function PlayGame() {
                           layout.side && styles.resultActionsColumn,
                         ]}>
                         <MenuButton
-                          label="Play Again"
+                          label={game.gaveUp ? 'New Roll' : 'Play Again'}
                           variant="primary"
                           onPress={newRoll}
                           style={!layout.side && styles.resultPrimary}
@@ -326,7 +433,9 @@ function PlayGame() {
             height is fixed, whatever it holds, so the board never changes size.
           */}
           <View style={styles.footer}>
-            {solved ? (
+            {showing ? (
+              <SolutionPager page={page} count={solutions.length} onChange={turnPage} />
+            ) : game.gaveUp ? null : solved ? (
               // The solved screen's Reset (same roll, empty board), once the result shows.
               revealed ? (
                 <Animated.View entering={FadeIn.delay(150)}>
@@ -349,6 +458,14 @@ function PlayGame() {
           </View>
         </Screen>
       </DragLayer>
+
+      <Overlay
+        visible={confirmOpen}
+        title="Show solutions?"
+        subtitle="This ends the round. See the best ways to solve this roll, most common words first.">
+        <MenuButton label="Show Solutions" variant="primary" onPress={confirmShow} />
+        <MenuButton label="Keep Playing" onPress={() => setConfirmOpen(false)} />
+      </Overlay>
 
       <Overlay visible={menuOpen} title="Menu">
         <MenuButton label="Resume" variant="primary" onPress={() => setMenuOpen(false)} />
@@ -396,6 +513,9 @@ const useStyles = makeStyles((c) => ({
     gap: spacing.sm,
   },
   resultTitle: { ...type.title, color: c.valid },
+  resultTitleOver: { color: c.text },
+  /** The solution's words: the tray's footprint, like `result`, edge to edge. */
+  words: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 },
   resultActions: {
     flexDirection: 'row',
     gap: spacing.sm,

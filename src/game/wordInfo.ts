@@ -46,16 +46,20 @@ export function nextTileRun(
 /**
  * A word-list entry on one line. Entries read `HEADWORD (pos)\nmeaning`, with senses separated by
  * a blank line; each sense becomes `HEADWORD (pos) meaning`, and senses are joined with ` · `.
+ *
+ * Given `word`, a sense headed by that same word drops its headword (`(pos) meaning`), for when
+ * the word is already shown beside it. A sense headed by another word (WENT's `GO (v) …`) keeps it.
  */
-export function formatDefinition(raw: string): string {
+export function formatDefinition(raw: string, word?: string): string {
   return raw
     .split(/\n\s*\n/)
-    .map((sense) =>
-      sense
+    .map((sense) => {
+      const line = sense
         .trim()
         .split(/\s*\n\s*/)
-        .join(' ')
-    )
+        .join(' ');
+      return word && line.startsWith(`${word} (`) ? line.slice(word.length + 1) : line;
+    })
     .filter(Boolean)
     .join(' · ');
 }

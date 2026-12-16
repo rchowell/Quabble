@@ -28,8 +28,9 @@ Designs (claude.ai design canvases): header variations https://claude.ai/artifac
 - **Confirmation:** "Show solutions?" with "This ends the round. See the best ways to solve this roll, most common words first." The buttons are Show Solutions and Keep Playing. Keep Playing changes nothing.
 - **Solutions mode:**
   - The board shows the solution centered, as plain tiles. VoiceOver reads it as one element, e.g. "Solution 2 of 5: BILL, HELD, HIT, KING".
-  - The tray's space lists every word of the solution, two-letter words included, each with its definition. Definitions always show here, even with the Show definitions setting off. On phones each word sits on one line with its definition; when the tray stands beside the board (iPad landscape), each word sits above its definition.
+  - The tray's space lists every word of the solution, two-letter words included, each with its definition. Definitions always show here, even with the Show definitions setting off. A definition headed by the word itself drops that headword (BUG: "(v) to annoy"); one headed by another word keeps it (WENT: "GO (v) to move along"). The list scrolls when the words don't fit. On phones each word sits on one line with its definition; when the tray stands beside the board (iPad landscape), each word sits above its definition.
   - The footer pager is one adjustable element for VoiceOver ("Solution, 2 of 5").
+  - Leaving and coming back returns to the solution last shown for that roll.
   - The definition strip above the board stays empty, keeping its space.
 - **Round over:** after giving up, eye-off shows the player's own board, locked, with a "Round over" panel and New Roll in the tray's space. After a solve it shows the solved board and its "Solved!" panel, without replaying the celebration. In both cases the eye goes back to the solutions without asking. A round that is over isn't saved, so the next visit deals a new roll.
 - **Footer:** one fixed 44-pt container for Shuffle/Reset, the solved screen's Reset and the pager, so the board never changes size between modes.
@@ -39,5 +40,7 @@ Designs (claude.ai design canvases): header variations https://claude.ai/artifac
 - `src/game/savedGame.ts`: the saved game, its parsing, and the rating and solutions saved with it (pure).
 - `src/game/solutions.ts`: placing a solution on the board (pure).
 - `src/game/useGame.ts`: dealing, rating older saves, giving up.
-- `src/components/DifficultyPill.tsx`, `SolutionWords.tsx`, `SolutionPager.tsx`, `PlaySkeleton.tsx`.
+- `src/components/DifficultyPill.tsx`, `SolutionWords.tsx`, `SolutionPager.tsx`.
+- `src/app/play.tsx`: the eye, the confirmation, which solution shows, and `PlaySkeleton` (the loading board while words.db opens).
+- `src/app/how-to-play.tsx`: the difficulty legend and a "Stuck?" line, mirroring RULES.md.
 - `src/components/Board.tsx`: `dealing` (pulse), `shown` (a solution), `locked` (a finished round).

@@ -1,10 +1,12 @@
 import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { RATING_LABELS, TrailSign } from '@/components/DifficultyPill';
 import { MiniGrid } from '@/components/MiniGrid';
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { ScreenScroll } from '@/components/ScreenScroll';
 import type { TileState } from '@/components/Tile';
+import { RATINGS, type Rating } from '@/game/solver/rating';
 import { useRoomy } from '@/hooks/useRoomy';
 import { useSettings } from '@/state/SettingsContext';
 import { fonts, makeStyles, radius, spacing, type, useColors } from '@/theme';
@@ -19,6 +21,18 @@ const RULES = [
   'All tiles must connect into a single group.',
   'Use every letter to solve the puzzle. No timer, no score.',
 ];
+
+// Mirrors RULES.md, "Difficulty" and "Solutions".
+const DIFFICULTY =
+  'Every roll is rated by how common the words that solve it are, like a ski trail. The sign shows above the board.';
+const LEVELS: Record<Rating, string> = {
+  easy: 'The easiest half of rolls.',
+  medium: 'The next quarter.',
+  hard: 'The next 15%.',
+  expert: 'The hardest 10%.',
+};
+const STUCK =
+  'Start a new roll from the menu, or tap the eye to see the best solutions. Seeing them ends the round.';
 
 // How the board works in this app (UI, not rules). With Show definitions on, tapping a placed tile
 // shows its word, so placed tiles move by dragging.
@@ -101,6 +115,28 @@ export default function HowToPlay() {
         ))}
 
         <Text accessibilityRole="header" style={[styles.heading, { marginTop: spacing.lg }]}>
+          Difficulty
+        </Text>
+        <Text style={styles.body}>{DIFFICULTY}</Text>
+        {RATINGS.map((r) => (
+          <View
+            key={r}
+            style={styles.level}
+            accessible
+            accessibilityLabel={`${RATING_LABELS[r]}: ${LEVELS[r]}`}>
+            <View style={styles.sign}>
+              <TrailSign rating={r} />
+            </View>
+            <Text style={styles.levelName}>{RATING_LABELS[r]}</Text>
+            <Text style={styles.body}>{LEVELS[r]}</Text>
+          </View>
+        ))}
+        <Text style={styles.body}>
+          <Text style={styles.lead}>Stuck? </Text>
+          {STUCK}
+        </Text>
+
+        <Text accessibilityRole="header" style={[styles.heading, { marginTop: spacing.lg }]}>
           Placing Tiles
         </Text>
         {controls.map((r, i) => (
@@ -150,6 +186,11 @@ const useStyles = makeStyles((c) => ({
   heading: { ...type.title, color: c.text },
   rule: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
   bullet: { ...type.heading, color: c.accent, width: 20 },
+  level: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
+  /** Wide enough for the double diamond, so the names line up. */
+  sign: { width: 28, alignItems: 'center' },
+  levelName: { ...type.heading, color: c.text, minWidth: 72 },
+  lead: { fontFamily: fonts.extraBold, color: c.text },
   body: { ...type.body, color: c.textMuted, flex: 1, lineHeight: 23 },
   example: {
     backgroundColor: c.surface,

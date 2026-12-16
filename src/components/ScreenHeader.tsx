@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { fonts, makeStyles, spacing, type, useColors } from '@/theme';
 
-interface HeaderAction {
+export interface HeaderAction {
   /** Visible text, or the accessibility label when `icon` is set. */
   label: string;
   onPress: () => void;
