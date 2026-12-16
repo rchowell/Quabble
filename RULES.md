@@ -4,7 +4,7 @@ This file is the source of truth for how Quabble plays. Read it before writing o
 
 ## Overview
 
-Quabble is a solo word puzzle. The player rolls 12 lettered dice, then arranges all 12 letters into a single crossword-style grid of valid words. The round ends when the puzzle is solved.
+Quabble is a solo word puzzle. The player rolls 12 lettered dice, then arranges all 12 letters into a single crossword-style grid of valid words. The round ends when the puzzle is solved, or when the player gives up and looks at the solutions.
 
 ## The Dice
 
@@ -106,8 +106,15 @@ C A T . D O G
 
 ## End of Round
 
-- The round ends **only** when the grid is solved.
+- The round ends when the grid is solved, or when the player gives up by showing the solutions (see **Solutions**).
 - There is no timer, no score and no partial credit.
+
+## Solutions
+
+- The player can look at the roll's best solutions: up to 5, best first. Best means its rarest word is in the most common band possible (the top 1,000 words, then 2,000, 5,000 and so on), then its longest word is as short as possible, then its words are the most common overall (`src/game/solver/best.ts`).
+- Showing them ends the round: the player gives up. The game asks first, unless the round is already over (solved or given up), when they show straight away.
+- The player's board stays as it was, but locked. Once the round is over, the player can switch between the solutions and their own board, then start a new roll.
+- A solution too big for the board isn't shown. None has been seen yet: in 2,000 sampled rolls, every best solution fits 9×9.
 
 ## Dictionary
 
@@ -119,5 +126,5 @@ C A T . D O G
 
 ## Open Questions (not yet decided — ask the user, don't invent)
 
-- **Getting stuck.** It's not decided whether the player can reroll, give up or get a hint when stuck.
+- **Hints.** It's not decided whether a stuck player can get a hint. (A new roll is in the menu, and giving up shows the solutions.)
 - **Board size / UI limits.** The rules set no limit. The playable board size is a UI decision not yet made.
