@@ -10,6 +10,8 @@ module.exports = defineConfig([
     'ios/*',
     'android/*',
     'src/game/solver/wordList.generated.ts',
+    // Local profiling output (gitignored).
+    'bench/profiles/*',
   ]),
   expoConfig,
   eslintPluginPrettierRecommended,
