@@ -15,6 +15,7 @@ import { DraggableTile, useDrag } from '@/components/DragLayer';
 import { CELL_INSET, tileRadius, type BoardMetrics } from '@/components/playLayout';
 import { Tile } from '@/components/Tile';
 import { BOARD_SIZE, posKey, type Pos } from '@/game/grid';
+import type { BoardLetters } from '@/game/solutions';
 import type { Game } from '@/game/useGame';
 import { usePulse } from '@/hooks/usePulse';
 import { makeStyles, useColors } from '@/theme';
@@ -39,15 +40,36 @@ interface Props {
   onCelebrated?: () => void;
   /** A roll is being dealt: the board is empty, and its wells pulse. */
   dealing?: boolean;
+  /**
+   * The round is over (solved, after the celebration, or given up): tiles stay put, with nothing
+   * to drag or select. Tapping a tile still shows its word when taps read (`game.tapReads`).
+   */
+  locked?: boolean;
+  /**
+   * Letters to draw instead of the game (a solution): plain tiles, with nothing to press. The
+   * board reads to VoiceOver as one element, `shownLabel`.
+   */
+  shown?: BoardLetters | null;
+  shownLabel?: string;
 }
 
 const ROWS = Array.from({ length: BOARD_SIZE }, (_, row) => row);
 
 /**
  * The 9×9 play grid. Tap a cell to place the selected tile; drag placed tiles to move them. Tapping
- * a placed tile shows its word (`game.tapReads`, also once solved) or picks it up to move it.
+ * a placed tile shows its word (`game.tapReads`, also once the round is over) or picks it up to
+ * move it. It can also show a solution instead (`shown`).
  */
-export function Board({ game, metrics, celebrate = false, onCelebrated, dealing = false }: Props) {
+export function Board({
+  game,
+  metrics,
+  celebrate = false,
+  onCelebrated,
+  dealing = false,
+  locked = false,
+  shown = null,
+  shownLabel,
+}: Props) {
   const styles = useStyles();
   const pulse = usePulse(dealing);
   const reduceMotion = useReducedMotion();
@@ -118,12 +140,24 @@ export function Board({ game, metrics, celebrate = false, onCelebrated, dealing 
             hoverStyle,
           ]}
         />
-        <Animated.View style={pulse}>
+        <Animated.View
+          style={pulse}
+          accessible={!!shown}
+          accessibilityLabel={shown ? shownLabel : undefined}>
           {ROWS.map((row) => (
             <View key={row} style={styles.row}>
               {ROWS.map((col) => {
                 const pos: Pos = { row, col };
-                const id = game.occupied.get(posKey(pos));
+                const key = posKey(pos);
+                if (shown) {
+                  const letter = shown.get(key);
+                  return (
+                    <View key={col} style={[styles.cell, { width: cell, height: cell }]}>
+                      {letter ? <Tile letter={letter} size={tileSize} /> : emptyMarker}
+                    </View>
+                  );
+                }
+                const id = game.occupied.get(key);
                 const where = `Row ${row + 1}, column ${col + 1}`;
                 if (id === undefined) {
                   return (
@@ -132,13 +166,25 @@ export function Board({ game, metrics, celebrate = false, onCelebrated, dealing 
                       accessibilityRole="button"
                       accessibilityLabel={`${where}, empty`}
                       onPress={() => game.pressCell(pos)}
-                      disabled={celebrate}
+                      disabled={celebrate || locked}
                       style={[styles.cell, { width: cell, height: cell }]}>
                       {emptyMarker}
                     </Pressable>
                   );
                 }
                 const die = diceById.get(id)!;
+                if (locked && !celebrate) {
+                  return (
+                    <View key={col} style={[styles.cell, { width: cell, height: cell }]}>
+                      <Tile
+                        letter={die.letter}
+                        size={tileSize}
+                        state={game.tileStates[id]}
+                        onPress={game.tapReads ? () => game.pressCell(pos) : undefined}
+                      />
+                    </View>
+                  );
+                }
                 if (celebrate) {
                   return (
                     <View key={col} style={[styles.cell, { width: cell, height: cell }]}>
