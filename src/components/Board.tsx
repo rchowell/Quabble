@@ -46,11 +46,13 @@ interface Props {
    */
   locked?: boolean;
   /**
-   * Letters to draw instead of the game (a solution): plain tiles, with nothing to press. The
+   * Letters to draw instead of the game (a solution), as plain tiles. Without `onShownPress` the
    * board reads to VoiceOver as one element, `shownLabel`.
    */
   shown?: BoardLetters | null;
   shownLabel?: string;
+  /** Tapping one of `shown`'s tiles: shows its word, as on the player's board when taps read. */
+  onShownPress?: (pos: Pos) => void;
 }
 
 const ROWS = Array.from({ length: BOARD_SIZE }, (_, row) => row);
@@ -69,6 +71,7 @@ export function Board({
   locked = false,
   shown = null,
   shownLabel,
+  onShownPress,
 }: Props) {
   const styles = useStyles();
   const pulse = usePulse(dealing);
@@ -142,8 +145,8 @@ export function Board({
         />
         <Animated.View
           style={pulse}
-          accessible={!!shown}
-          accessibilityLabel={shown ? shownLabel : undefined}>
+          accessible={!!shown && !onShownPress}
+          accessibilityLabel={shown && !onShownPress ? shownLabel : undefined}>
           {ROWS.map((row) => (
             <View key={row} style={styles.row}>
               {ROWS.map((col) => {
@@ -153,7 +156,15 @@ export function Board({
                   const letter = shown.get(key);
                   return (
                     <View key={col} style={[styles.cell, { width: cell, height: cell }]}>
-                      {letter ? <Tile letter={letter} size={tileSize} /> : emptyMarker}
+                      {letter ? (
+                        <Tile
+                          letter={letter}
+                          size={tileSize}
+                          onPress={onShownPress ? () => onShownPress(pos) : undefined}
+                        />
+                      ) : (
+                        emptyMarker
+                      )}
                     </View>
                   );
                 }

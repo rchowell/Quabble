@@ -2,9 +2,10 @@ import { describe, expect, it } from '@jest/globals';
 
 import { BOARD_SIZE } from '@/game/grid';
 import { rollPuzzle } from '@/game/puzzle';
-import { boardSolutions, placeSolution } from '@/game/solutions';
+import { boardSolutions, cellId, placeSolution } from '@/game/solutions';
 import { WORD_LIST } from '@/game/solver/wordList.generated';
 import { validateGrid } from '@/game/validate';
+import { nextTileRun, runKey } from '@/game/wordInfo';
 
 const cellsOf = (rows: string[]) => Object.fromEntries(placeSolution(rows) ?? []);
 
@@ -69,7 +70,20 @@ describe('boardSolutions', () => {
         });
         expect(tiles.map((t) => t.letter).sort()).toEqual(letters);
         expect(validateGrid(tiles, tiles.length, (w) => words.has(w)).solved).toBe(true);
+        // Its runs are its words, every one a word.
+        expect(s.runs.map((r) => r.word).sort()).toEqual([...s.words].sort());
+        expect(s.runs.every((r) => r.valid)).toBe(true);
       }
     }
+  });
+
+  it('reads a tapped tile like the board in play: its across word, then its down word', () => {
+    // CAT centred at (3,3): T at (3,5) is in CAT and TOE.
+    const [s] = boardSolutions([{ words: ['CAT', 'TOE'], rows: ['CAT', '..O', '..E'] }]);
+    const t = cellId({ row: 3, col: 5 });
+    const first = nextTileRun(s.runs, t, null)!;
+    expect(first.word).toBe('CAT');
+    expect(nextTileRun(s.runs, t, runKey(first))!.word).toBe('TOE');
+    expect(nextTileRun(s.runs, cellId({ row: 3, col: 3 }), null)!.word).toBe('CAT');
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Text, View } from 'react-native';
 
 import { STRIP_DEFINITION_LINE, STRIP_LINE_GAP, STRIP_WORD_LINE } from '@/components/playLayout';
@@ -15,26 +15,29 @@ interface Props {
   /** The word last played or tapped, and what it means; null for nothing yet (the strip is empty). */
   reading: { word: string; definition: string } | null;
   /**
-   * Draw nothing, keeping the strip's space (while a solution shows). Pass the same `reading`
-   * meanwhile, so it isn't announced again when the strip comes back.
+   * Which board `reading` belongs to: the player's or a solution's. A reading that changes along
+   * with it isn't announced, since no word was just played or tapped.
    */
-  hidden?: boolean;
+  board?: 'play' | 'solution';
 }
 
 /** Above the board: the word last played or tapped, and what it means underneath. */
-export function WordStrip({ width, height, gap, reading, hidden = false }: Props) {
+export function WordStrip({ width, height, gap, reading, board = 'play' }: Props) {
   const styles = useStyles();
   const word = reading?.word;
   const definition = reading?.definition;
 
+  const lastBoard = useRef(board);
   useEffect(() => {
-    if (word)
+    const switched = lastBoard.current !== board;
+    lastBoard.current = board;
+    if (word && !switched)
       AccessibilityInfo.announceForAccessibility(definition ? `${word}: ${definition}` : word);
-  }, [word, definition]);
+  }, [word, definition, board]);
 
   return (
     <View style={[styles.strip, { width, height, marginBottom: gap }]}>
-      {word && !hidden ? (
+      {word ? (
         <>
           <Text style={styles.word} numberOfLines={1}>
             {word}

@@ -133,12 +133,4 @@ describe('formatDefinition', () => {
     expect(formatDefinition('')).toBe('');
     expect(formatDefinition('  \n ')).toBe('');
   });
-
-  it('drops the headword when it is the word shown beside it, and keeps another', () => {
-    const raw = 'RIN (v)\nto run or melt\n\nRUN (v)\nto move by rapid steps';
-    expect(formatDefinition(raw, 'RIN')).toBe(
-      '(v) to run or melt · RUN (v) to move by rapid steps'
-    );
-    expect(formatDefinition('RINSE (v)\nto wash', 'RIN')).toBe('RINSE (v) to wash');
-  });
 });

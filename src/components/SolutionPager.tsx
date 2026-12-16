@@ -10,6 +10,8 @@ interface Props {
   /** The solution showing, from 0. */
   page: number;
   count: number;
+  /** The showing solution's words, read out with its number. */
+  words: readonly string[];
   onChange: (page: number) => void;
 }
 
@@ -18,7 +20,7 @@ interface Props {
  * like the header's buttons. VoiceOver reads it as one adjustable element: swipe up or down to
  * change the solution.
  */
-export function SolutionPager({ page, count, onChange }: Props) {
+export function SolutionPager({ page, count, words, onChange }: Props) {
   const styles = useStyles();
   const hasPrev = page > 0;
   const hasNext = page < count - 1;
@@ -32,7 +34,7 @@ export function SolutionPager({ page, count, onChange }: Props) {
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel="Solution"
-      accessibilityValue={{ text: `${page + 1} of ${count}` }}
+      accessibilityValue={{ text: `${page + 1} of ${count}: ${words.join(', ')}` }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={onAction}>
       <IconButton

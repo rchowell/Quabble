@@ -14,7 +14,8 @@ Designs (claude.ai design canvases): header variations https://claude.ai/artifac
 
 - **Pill A:** a pill with a border, centered in the header: a ski-trail symbol and the level. It has no fill of its own, so it takes the screen's background (changed from white after trying it on a phone). Easy is a green circle, medium a blue square, hard a black diamond, expert a double black diamond.
 - **Eye at the top right** opens the solutions. A confirmation comes first.
-- **Variant C:** the solution is drawn on the board. The tray's space lists its words, each with its definition. ‹ › arrows and "Solution N of 5" replace Reset at the bottom. The arrows are bare icons like the header's menu and eye (the round, bordered buttons of the mock were dropped after trying them on a phone). The header stays, except that the eye becomes an eye-off ("Hide solutions").
+- **Variant C:** the solution is drawn on the board. ‹ › arrows and "Solution N of 5" replace Reset at the bottom. The arrows are bare icons like the header's menu and eye (the round, bordered buttons of the mock were dropped after trying them on a phone). The header stays, except that the eye becomes an eye-off ("Hide solutions").
+- **Definitions as in play, not a list** (changed after trying a list of words and definitions in the tray's space on a phone): tapping a solution's tile shows its word and definition in the strip above the board, as on the player's board. That frees the tray's space for the same result panel and Play Again as after a solve, so viewing solutions looks almost the same as a finished round.
 - **Showing the solutions ends the round** (giving up).
 - **After a solve,** the eye shows the solutions without asking.
 - **While a roll is dealt and rated,** the screen shows a loading board rather than preparing the next roll ahead of time.
@@ -28,19 +29,19 @@ Designs (claude.ai design canvases): header variations https://claude.ai/artifac
 - **Confirmation:** "Show solutions?" with "This ends the round. See the best ways to solve this roll, most common words first." The buttons are Show Solutions and Keep Playing. Keep Playing changes nothing.
 - **Solutions mode:**
   - The board shows the solution centered, as plain tiles. VoiceOver reads it as one element, e.g. "Solution 2 of 5: BILL, HELD, HIT, KING".
-  - The tray's space lists every word of the solution, two-letter words included, each with its definition. Definitions always show here, even with the Show definitions setting off. A definition headed by the word itself drops that headword (BUG: "(v) to annoy"); one headed by another word keeps it (WENT: "GO (v) to move along"). The list scrolls when the words don't fit. On phones each word sits on one line with its definition; when the tray stands beside the board (iPad landscape), each word sits above its definition.
-  - The footer pager is one adjustable element for VoiceOver ("Solution, 2 of 5").
+  - Tapping a tile shows its word and definition in the strip above the board; tapping it again shows its other word (across, then down), exactly as on the player's board (`nextTileRun` over the solution's runs). The strip starts empty for each solution. With the Show definitions setting off there is no strip, as in play, so tiles don't respond and the board reads to VoiceOver as one element.
+  - The tray's space shows the round's result, the same as when the player's board shows: "Solved!" or "Round over", with Play Again.
+  - The footer pager is one adjustable element for VoiceOver ("Solution, 2 of 5: BILL, HELD, HIT, KING").
   - Leaving and coming back returns to the solution last shown for that roll.
-  - The definition strip above the board stays empty, keeping its space.
-- **Round over:** after giving up, eye-off shows the player's own board, locked, with a "Round over" panel and New Roll in the tray's space. After a solve it shows the solved board and its "Solved!" panel, without replaying the celebration. In both cases the eye goes back to the solutions without asking. A round that is over isn't saved, so the next visit deals a new roll.
+- **Round over:** after giving up, eye-off shows the player's own board, locked, with a "Round over" panel and Play Again in the tray's space. After a solve it shows the solved board and its "Solved!" panel, without replaying the celebration. In both cases the eye goes back to the solutions without asking. A round that is over isn't saved, so the next visit deals a new roll.
 - **Footer:** one fixed 44-pt container for Shuffle/Reset, the solved screen's Reset and the pager, so the board never changes size between modes.
 
 ## Structure
 
 - `src/game/savedGame.ts`: the saved game, its parsing, and the rating and solutions saved with it (pure).
-- `src/game/solutions.ts`: placing a solution on the board (pure).
+- `src/game/solutions.ts`: placing a solution on the board, with its words as runs to read (pure).
 - `src/game/useGame.ts`: dealing, rating older saves, giving up.
-- `src/components/DifficultyPill.tsx`, `SolutionWords.tsx`, `SolutionPager.tsx`.
+- `src/components/DifficultyPill.tsx`, `SolutionPager.tsx`, `IconButton.tsx`.
 - `src/app/play.tsx`: the eye, the confirmation, which solution shows, and `PlaySkeleton` (the loading board while words.db opens).
 - `src/app/how-to-play.tsx`: the difficulty legend and a "Stuck?" line, mirroring RULES.md.
 - `src/components/Board.tsx`: `dealing` (pulse), `shown` (a solution), `locked` (a finished round).

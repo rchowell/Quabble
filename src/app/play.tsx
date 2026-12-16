@@ -20,14 +20,13 @@ import { playLayout } from '@/components/playLayout';
 import { Screen } from '@/components/Screen';
 import { goBackOrHome, ScreenHeader, type HeaderAction } from '@/components/ScreenHeader';
 import { SolutionPager } from '@/components/SolutionPager';
-import { SolutionWords } from '@/components/SolutionWords';
 import { WordStrip } from '@/components/WordStrip';
 import { DICE } from '@/game/dice';
 import { DictionaryProvider, useDictionary } from '@/game/dictionary';
-import { BOARD_SIZE } from '@/game/grid';
-import { boardSolutions } from '@/game/solutions';
+import { BOARD_SIZE, type Pos } from '@/game/grid';
+import { boardSolutions, cellId } from '@/game/solutions';
 import { useGame } from '@/game/useGame';
-import { formatDefinition } from '@/game/wordInfo';
+import { formatDefinition, nextTileRun, runKey } from '@/game/wordInfo';
 import { useHaptics } from '@/hooks/useHaptics';
 import { useRoomy } from '@/hooks/useRoomy';
 import { ROOMY_CARD_WIDTH } from '@/layout';
@@ -135,11 +134,15 @@ function PlaySkeleton() {
   );
 }
 
-/** Which roll's solutions are showing (or were last shown, `open` false), and which one. */
+/**
+ * Which roll's solutions are showing (or were last shown, `open` false), which one, and the word
+ * of it in the strip (`runKey`), if a tile was tapped.
+ */
 interface Peek {
   roll: number;
   page: number;
   open: boolean;
+  read: string | null;
 }
 
 function PlayGame() {
@@ -195,8 +198,8 @@ function PlayGame() {
   }, [rating]);
 
   // Solutions (RULES.md, "Solutions"): the best ways to solve the roll, drawn on the board one at a
-  // time, with their words and definitions in the tray's space. Showing them ends the round, so
-  // they ask first, unless the round is already over.
+  // time. Their tiles read like the player's: tap one for its word in the strip above the board.
+  // Showing them ends the round, so they ask first, unless the round is already over.
   const solutions = useMemo(() => boardSolutions(game.solutions), [game.solutions]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   /** Keyed by roll, so a new roll or a replay closes the solutions with no clean-up. */
@@ -214,7 +217,7 @@ function PlayGame() {
     // Back to the solution last shown for this roll, or the best one.
     const at = peek?.roll === rollId ? Math.min(peek.page, solutions.length - 1) : 0;
     deselect();
-    setPeek({ roll: rollId, page: at, open: true });
+    setPeek({ roll: rollId, page: at, open: true, read: null });
     haptics.select();
     AccessibilityInfo.announceForAccessibilityWithOptions(
       `Showing solution ${at + 1} of ${solutions.length}`,
@@ -240,7 +243,7 @@ function PlayGame() {
 
   const turnPage = useCallback(
     (next: number) => {
-      setPeek((p) => p && { ...p, page: next });
+      setPeek((p) => p && { ...p, page: next, read: null });
       haptics.select();
     },
     [haptics]
@@ -248,7 +251,7 @@ function PlayGame() {
 
   /** Over and done with: solved (once the celebration ends) or given up. */
   const finished = revealed || game.gaveUp;
-  /** The round is over (or solutions show): the tray gives its space to a panel. */
+  /** The round is over (solutions only show then): the tray gives its space to the result. */
   const trayHidden = game.over || showing;
   const eye: HeaderAction | null = showing
     ? { label: 'Hide solutions', icon: 'eye-off', tint: 'accent', onPress: hideSolutions }
@@ -261,10 +264,25 @@ function PlayGame() {
           disabled: rating === null || dragging || (solved && !revealed),
         };
 
-  const entries = (solution?.words ?? []).map((word) => ({
-    word,
-    definition: formatDefinition(dictionary.definitionOf(word) ?? '', word),
-  }));
+  /** Tap a solution's tile: its next word goes in the strip, as on the player's board. */
+  const read = peek?.read ?? null;
+  const readSolutionTile = useCallback(
+    (pos: Pos) => {
+      if (!solution) return;
+      const run = nextTileRun(solution.runs, cellId(pos), read);
+      if (!run) return;
+      setPeek((p) => p && { ...p, read: runKey(run) });
+      haptics.select();
+    },
+    [solution, read, haptics]
+  );
+  const solutionRun = solution?.runs.find((r) => runKey(r) === read);
+  const solutionReading = solutionRun
+    ? {
+        word: solutionRun.word,
+        definition: formatDefinition(dictionary.definitionOf(solutionRun.word) ?? ''),
+      }
+    : null;
 
   const newRoll = useCallback(() => {
     resetRound();
@@ -341,7 +359,11 @@ function PlayGame() {
                 ]}>
                 <View>
                   {layout.strip ? (
-                    <WordStrip {...layout.strip} reading={reading} hidden={showing} />
+                    <WordStrip
+                      {...layout.strip}
+                      reading={showing ? solutionReading : reading}
+                      board={showing ? 'solution' : 'play'}
+                    />
                   ) : null}
                   <Board
                     game={game}
@@ -356,6 +378,8 @@ function PlayGame() {
                         ? `Solution ${page + 1} of ${solutions.length}: ${solution.words.join(', ')}`
                         : undefined
                     }
+                    // Taps read only where there's a strip to read in (Show definitions).
+                    onShownPress={game.tapReads ? readSolutionTile : undefined}
                   />
                   {/* Floats over the board's bottom edge so showing it doesn't resize the board. */}
                   {game.checkFailed && !showing ? (
@@ -371,8 +395,9 @@ function PlayGame() {
                   ) : null}
                 </View>
                 {/*
-                  Once the round is over, or while solutions show, the tray stays laid out but
-                  invisible, so the board doesn't move, and a panel takes its place.
+                  Once the round is over, the tray stays laid out but invisible, so the board
+                  doesn't move, and the result takes its place: the same whether the board shows
+                  the player's grid or a solution.
                 */}
                 <View>
                   <View
@@ -393,11 +418,7 @@ function PlayGame() {
                       onTrayPress={game.pressTray}
                     />
                   </View>
-                  {showing ? (
-                    <View style={styles.words}>
-                      <SolutionWords key={page} entries={entries} stacked={layout.side} />
-                    </View>
-                  ) : finished ? (
+                  {finished ? (
                     <Animated.View
                       entering={FadeInDown.springify().damping(14)}
                       style={styles.result}
@@ -415,7 +436,7 @@ function PlayGame() {
                           layout.side && styles.resultActionsColumn,
                         ]}>
                         <MenuButton
-                          label={game.gaveUp ? 'New Roll' : 'Play Again'}
+                          label="Play Again"
                           variant="primary"
                           onPress={newRoll}
                           style={!layout.side && styles.resultPrimary}
@@ -434,7 +455,12 @@ function PlayGame() {
           */}
           <View style={styles.footer}>
             {showing ? (
-              <SolutionPager page={page} count={solutions.length} onChange={turnPage} />
+              <SolutionPager
+                page={page}
+                count={solutions.length}
+                words={solution?.words ?? []}
+                onChange={turnPage}
+              />
             ) : game.gaveUp ? null : solved ? (
               // The solved screen's Reset (same roll, empty board), once the result shows.
               revealed ? (
@@ -514,8 +540,6 @@ const useStyles = makeStyles((c) => ({
   },
   resultTitle: { ...type.title, color: c.valid },
   resultTitleOver: { color: c.text },
-  /** The solution's words: the tray's footprint, like `result`, edge to edge. */
-  words: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 },
   resultActions: {
     flexDirection: 'row',
     gap: spacing.sm,
